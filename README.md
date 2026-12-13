@@ -4,7 +4,7 @@
 
 一个轻量、本地优先的 Markdown 阅读与编辑器。打开一份 README，或管理整个文档文件夹；在阅读、源码、可视化编辑与分屏预览之间切换，文件始终保存在自己的设备上。
 
-[下载 v1.2.1](https://github.com/T-meow/md-view/releases/tag/v1.2.1) · [产品官网](https://t-meow.github.io/md-view/) · [在线体验](https://t-meow.github.io/md-view/play/) · [更新日志](CHANGELOG.md)
+[下载已发布版本](https://github.com/T-meow/md-view/releases/latest) · [产品官网](https://t-meow.github.io/md-view/) · [在线体验](https://t-meow.github.io/md-view/play/) · [更新日志](CHANGELOG.md)
 
 ## 下载与开始使用
 
@@ -12,20 +12,20 @@
 
 | 系统 | 下载文件 | 使用方式 |
 | --- | --- | --- |
-| Windows x64 | `md-view-lite_1.2.1_windows-x64-portable.exe` 或 `md-view-plus_1.2.1_windows-x64-portable.exe` | 下载后直接运行，需要系统提供 WebView2 运行环境 |
-| macOS Apple Silicon | 文件名以 `md-view-lite_1.2.1_` 或 `md-view-plus_1.2.1_` 开头的 `.dmg` | 打开磁盘映像，将应用拖入 Applications |
+| Windows x64 | `md-view-lite_*_windows-x64-portable.exe` 或 `md-view-plus_*_windows-x64-portable.exe` | 下载后直接运行，需要系统提供 WebView2 运行环境 |
+| macOS Apple Silicon | 文件名以 `md-view-lite_` 或 `md-view-plus_` 开头的 `.dmg` | 打开磁盘映像，将应用拖入 Applications |
 
 当前公开包覆盖以上平台；不包含 Linux 或 Intel Mac 的预构建包。macOS 应用尚未签名和公证，首次打开可能受到系统拦截。
 
 启动后可新建文档、打开一个或多个文件，也可打开文件夹或直接拖入文件。点击文档里的本地 Markdown 链接，会在应用标签页中打开对应文件；其他本地文件和文件夹交给系统默认程序，网页链接由系统浏览器打开。修改后按 `Ctrl+S` 保存，未保存文档关闭时会提示处理。
 
-## 1.2.1 更新
+## 1.3.0 更新
 
-- **本地文件链接**：Markdown 在应用内打开，`.godot`、`.cmd` 等其他本地文件和文件夹交给系统默认程序。
-- **启动器工作目录**：使用目标文件所在目录启动，支持中文、空格和相对路径，打开失败时显示错误。
-- **中键链接处理**：中键点击与普通点击使用相同逻辑，避免绕过应用跳转到浏览器；无协议网页链接使用 HTTPS。
+- **Windows 启动**：WebView2 默认目录不可写时，依次尝试用户临时目录和程序旁的 `.md-view`。备用目录中的界面偏好和最近文件独立保存，原有文档和草稿位置不变。
+- **链接处理**：本地文件与章节不再使用 WebView 的占位网址。可视化编辑时可用 Ctrl / Cmd 加单击或中键打开链接。
+- **MIT 许可证**：点击桌面状态栏、设置的“关于”或网页导航中的 MIT，即可离线阅读协议。
 
-完整说明见 [更新日志](CHANGELOG.md)，操作验收样例见 [1.2.1 验收清单](docs/ui-update-checklist.md)。
+完整说明见 [更新日志](CHANGELOG.md)，操作验收样例见 [1.3.0 验收清单](docs/ui-update-checklist.md)。
 
 ## Lite 与 Plus
 

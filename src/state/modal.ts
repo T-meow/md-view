@@ -5,8 +5,8 @@ export function modalFocus(node: HTMLElement) {
   const first = () => node.querySelector<HTMLElement>(selector)?.focus();
   queueMicrotask(first);
   function key(event: KeyboardEvent) {
-    if (event.key !== 'Tab') return;
-    const items = [...node.querySelectorAll<HTMLElement>(selector)];
+    if (event.key !== 'Tab' || node.querySelector('dialog[open]')) return;
+    const items = [...node.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.closest('dialog'));
     const index = items.indexOf(document.activeElement as HTMLElement);
     if (event.shiftKey && index <= 0) {
       event.preventDefault();

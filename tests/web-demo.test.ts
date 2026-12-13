@@ -31,6 +31,18 @@ async function setupDemo() {
   await vi.waitFor(() => expect(document.querySelector('[data-testid="type-document"]')).not.toBeNull());
   return downloads;
 }
+it('shows the MIT notice in the demo without leaving the editor', async () => {
+  await setupDemo();
+  const nav = document.querySelector('.web-demo-navigation')!;
+  const button = nav.querySelector<HTMLButtonElement>('.license-link')!;
+  expect(button.textContent).toBe('MIT');
+  const dialog = nav.querySelector<HTMLDialogElement>('dialog')!;
+  dialog.showModal = vi.fn();
+  button.click();
+  expect(dialog.showModal).toHaveBeenCalledOnce();
+  expect(dialog.textContent).toContain('Copyright (c) 2026 Ferris');
+});
+
 it('editor change events update preview, Markdown download and HTML export', async () => {
   const downloads = await setupDemo();
   (document.querySelector('[data-testid="type-document"]') as HTMLButtonElement).click();

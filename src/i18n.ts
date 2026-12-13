@@ -1,3 +1,5 @@
+import type { ReadingFocus } from './readingFocus';
+
 export type Language = 'zh' | 'en';
 
 export const LANGUAGE_STORAGE_KEY = 'md-view-language';
@@ -109,11 +111,19 @@ export type AppText = {
     statusBar: string;
     renderEngine: string;
     readingFocus: string;
-    readingFocusTitle: string;
     dark: string;
     light: string;
   };
   themeNames: Record<string, string>;
+  focus: {
+    modes: Record<ReadingFocus['mode'], string>;
+    colors: Record<ReadingFocus['color'], string>;
+    color: string;
+    markerOnly: string;
+    intensity: string;
+    position: string;
+    reset: string;
+  };
   about: {
     title: string;
     version: string;
@@ -276,9 +286,17 @@ export const text: Record<Language, AppText> = {
       statusBar: '文档状态',
       renderEngine: '渲染引擎',
       readingFocus: '阅读高亮',
-      readingFocusTitle: '柔和标记当前段落，并保留前后段落作为上下文',
       dark: '深色',
       light: '亮色'
+    },
+    focus: {
+      modes: { scroll: '跟随滚动', hover: '鼠标悬停', click: '点击固定', off: '关闭' },
+      colors: { theme: '跟随主题', amber: '琥珀黄', mint: '薄荷绿', blue: '天蓝', rose: '玫瑰红' },
+      color: '颜色',
+      markerOnly: '仅显示侧边线',
+      intensity: '底色浓度',
+      position: '阅读位置',
+      reset: '重置阅读高亮'
     },
     about: {
       title: '关于',
@@ -449,9 +467,17 @@ export const text: Record<Language, AppText> = {
       statusBar: 'Document status',
       renderEngine: 'Renderer',
       readingFocus: 'Reading highlight',
-      readingFocusTitle: 'Softly highlight the current paragraph and preserve adjacent context',
       dark: 'Dark',
       light: 'Light'
+    },
+    focus: {
+      modes: { scroll: 'Scroll', hover: 'Hover', click: 'Click to pin', off: 'Off' },
+      colors: { theme: 'Theme', amber: 'Amber', mint: 'Mint', blue: 'Blue', rose: 'Rose' },
+      color: 'Color',
+      markerOnly: 'Side marker only',
+      intensity: 'Tint',
+      position: 'Position',
+      reset: 'Reset reading highlight'
     },
     about: {
       title: 'About',

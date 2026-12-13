@@ -861,6 +861,11 @@ button:disabled {
   color: var(--markdown-link);
 }
 
+.markdown-preview [role='link'][data-source-href] {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
 .markdown-preview .markdown-broken-link {
   color: var(--dirty-text);
   text-decoration-style: wavy;
@@ -879,40 +884,39 @@ button:disabled {
   margin: 0.85em 0;
 }
 
-.markdown-preview.reading-focus-enabled > h1,
-.markdown-preview.reading-focus-enabled > h2,
-.markdown-preview.reading-focus-enabled > h3,
-.markdown-preview.reading-focus-enabled > h4,
-.markdown-preview.reading-focus-enabled > h5,
-.markdown-preview.reading-focus-enabled > h6,
-.markdown-preview.reading-focus-enabled > p,
-.markdown-preview.reading-focus-enabled > ul,
-.markdown-preview.reading-focus-enabled > ol,
-.markdown-preview.reading-focus-enabled > blockquote,
-.markdown-preview.reading-focus-enabled > dl,
-.markdown-preview.reading-focus-enabled > details,
-.markdown-preview.reading-focus-enabled > figure,
-.markdown-preview.reading-focus-enabled > pre,
-.markdown-preview.reading-focus-enabled > table,
-.markdown-preview.reading-focus-enabled > nav,
-.markdown-preview.reading-focus-enabled > section,
-.markdown-preview.reading-focus-enabled > .markdown-mermaid,
-.markdown-preview.reading-focus-enabled > .markdown-properties,
-.markdown-preview.reading-focus-enabled > .markdown-frontmatter {
-  transition:
-    background-color 140ms ease,
-    box-shadow 120ms ease;
+@media screen {
+  .markdown-preview {
+    --focus-wash: color-mix(in srgb, var(--focus-color) var(--focus-intensity), transparent);
+    --focus-rail: -6px 0 0 -2px var(--focus-color);
+  }
+
+  .markdown-preview .current-reading-block:not(table) {
+    box-shadow: var(--focus-rail);
+  }
+
+  /* Keep code, diagrams and nested lists legible without painting over their contents. */
+  .markdown-preview .current-reading-block:is(h1, h2, h3, h4, h5, h6, p, blockquote, li):not(:has(ul, ol, pre, img)) {
+    border-radius: 4px;
+    background-color: var(--focus-wash);
+  }
+
+  .markdown-preview table.current-reading-block tr > :is(th, td) {
+    box-shadow: inset 0 0 0 100vmax var(--focus-wash);
+  }
+
+  .markdown-preview table.current-reading-block tr > :first-child {
+    box-shadow: inset 3px 0 var(--focus-color), inset 0 0 0 100vmax var(--focus-wash);
+  }
+
+  .markdown-preview[data-reading-focus='click'] :is(p, li, tr, blockquote) {
+    cursor: pointer;
+  }
 }
 
-.markdown-preview.reading-focus-enabled > .reading-context-block {
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--selected-bg) 24%, transparent);
-}
-
-.markdown-preview.reading-focus-enabled > .current-reading-block {
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--selected-bg) 62%, transparent);
-  box-shadow: -5px 0 0 -2px color-mix(in srgb, var(--primary) 78%, transparent);
+@media screen and (prefers-reduced-motion: no-preference) {
+  .markdown-preview .current-reading-block {
+    transition: background-color 100ms ease;
+  }
 }
 
 .markdown-preview ul,
@@ -1586,22 +1590,6 @@ button:disabled {
 .web-plus-file-button {
   min-height: 32px;
   white-space: nowrap;
-}
-
-.web-plus-check {
-  display: inline-flex;
-  min-height: 32px;
-  align-items: center;
-  gap: 6px;
-  color: var(--panel-muted);
-  white-space: nowrap;
-}
-
-.web-plus-check input {
-  width: 34px;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--primary);
 }
 
 .web-plus-file-button {

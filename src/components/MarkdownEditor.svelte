@@ -8,10 +8,13 @@
   import { EditorState, StateEffect } from '@codemirror/state';
   import { keymap } from '@codemirror/view';
   import { tags as t } from '@lezer/highlight';
+  import { configureFocus, sourceFocus } from '../markdown/sourceFocus';
+  import { defaultReadingFocus, focusColors, type ReadingFocus } from '../readingFocus';
 
   export let value = '';
   export let savedState: EditorState | null = null;
   export let initialScroll = 0;
+  export let readingFocus: ReadingFocus = defaultReadingFocus;
 
   const dispatch = createEventDispatcher<{ change: string; state: { state: EditorState; scroll: number } }>();
   let host: HTMLDivElement;
@@ -41,7 +44,11 @@
       color: 'var(--editor-gutter-text)'
     },
     '.cm-activeLine, .cm-activeLineGutter': {
-      backgroundColor: 'var(--editor-line)'
+      backgroundColor: 'transparent'
+    },
+    '.cm-line.cm-reading-paragraph': {
+      backgroundColor: 'color-mix(in srgb, var(--focus-color) var(--focus-intensity), transparent)',
+      boxShadow: 'inset 3px 0 var(--focus-color)'
     },
     '.cm-matchingBracket': {
       backgroundColor: 'var(--selected-bg)',
@@ -65,6 +72,7 @@
   onMount(() => {
     const extensions = [
       basicSetup,
+      sourceFocus,
       history(),
       markdown(),
       bracketMatching(),
@@ -88,6 +96,12 @@
     view = new EditorView({ parent: host, state });
     view.scrollDOM.scrollTop = initialScroll;
   });
+
+  $: focusMode = readingFocus.mode;
+  $: focusPosition = readingFocus.position;
+  $: if (view) {
+    view.dispatch({ effects: configureFocus.of({ mode: focusMode, position: focusPosition }) });
+  }
 
   $: if (view && value !== lastApplied && value !== view.state.doc.toString()) {
     view.dispatch({
@@ -113,4 +127,9 @@
   });
 </script>
 
-<div bind:this={host} class="editor-host"></div>
+<div
+  bind:this={host}
+  class="editor-host"
+  style:--focus-color={focusColors[readingFocus.color]}
+  style:--focus-intensity={(readingFocus.markerOnly ? 0 : readingFocus.intensity) + '%'}
+></div>

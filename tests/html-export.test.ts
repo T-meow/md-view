@@ -23,6 +23,19 @@ async function preview(source: string) {
 }
 
 describe('portable HTML export', () => {
+  it('restores fragments and relative links but never exports WebView destinations', async () => {
+    const html = await preview(
+      '[here](#intro) [file](./notes.md) [site](//example.com/page) [internal](http://tauri.localhost/)'
+    );
+    const exported = await createExportHtml({ html, title: 'Links', language: 'en', markdownPath });
+    const doc = new DOMParser().parseFromString(exported, 'text/html');
+    expect([...doc.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '#intro', './notes.md', 'https://example.com/page', null
+    ]);
+    expect(exported).not.toContain('tauri.localhost');
+    expect(doc.querySelector('a[role], a[tabindex]')).toBeNull();
+  });
+
   it('embeds local images, removes private paths and keeps portable document links', async () => {
     const html = await preview(
       '![local](image.png)\n\n[relative](guide.md#intro)\n\n[private](<C:/Users/Private Name/secret.md>)\n\n![remote](https://example.com/image.png)'

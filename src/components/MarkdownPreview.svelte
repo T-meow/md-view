@@ -1,24 +1,26 @@
 <script lang="ts">
   import { createEventDispatcher, onMount } from 'svelte';
   import { renderFastPreview, renderFullMarkdown } from '../markdown/renderers/deferred';
-  import { openExternalUrl, validateLocalLinks } from '../runtime';
+  import { validateLocalLinks } from '../runtime';
   import type { Heading, LinkValidationResult } from '../types';
   import { text, type Language } from '../i18n';
   import { enhanceCodeBlocks, createCopyFeedback } from '../markdown/codeTools';
-  import { resolveLocalPath } from '../fileAssets';
+  import { decodeAnchor, followDocumentLink, type LocalLink } from '../markdown/links';
+  import { defaultReadingFocus, focusColors, type ReadingFocus } from '../readingFocus';
 
   export let content = '';
   export let outline: Heading[] = [];
   export let filePath = '';
   export let preferences: unknown = undefined;
   export let fallbackRenderStatus = '';
-  export let readingFocusEnabled = true;
+  export let readingFocus: ReadingFocus = defaultReadingFocus;
   export let initialScroll = 0;
   export let language: Language = 'zh';
 
   const dispatch = createEventDispatcher<{
     activeLine: number;
-    openLocalFile: { path: string; anchor?: string };
+    openLocalFile: LocalLink;
+    linkError: unknown;
     position: number;
     renderHtml: string;
     renderStatus: string;
@@ -30,8 +32,8 @@
   let renderToken = 0;
   let scrollFrame = 0;
   let resizeObserver: ResizeObserver | undefined;
-  let currentReadingBlock: HTMLElement | null = null;
-  let contextReadingBlocks: HTMLElement[] = [];
+  let currentParagraph: HTMLElement[] = [];
+  let paragraphs = new WeakMap<HTMLElement, HTMLElement[]>();
   let lastActiveLine = 0;
   let lastReadingProgress = -1;
   let imageOverlay: { src: string; source: string; scale: number } | null = null;
@@ -54,17 +56,22 @@
     layoutDirty = true;
     scheduleReadingPositionUpdate();
   }
-  $: if (!readingFocusEnabled) {
-    clearReadingFocusClasses();
-  } else {
+  $: focusMode = readingFocus.mode;
+  $: scrollPosition = readingFocus.position;
+  $: if (focusMode === 'scroll' && scrollPosition) {
     scheduleReadingPositionUpdate();
+  } else {
+    highlight(null);
   }
 
   onMount(() => {
     previewHost.addEventListener('click', handleClick);
     previewHost.addEventListener('auxclick', handleAuxClick);
+    previewHost.addEventListener('keydown', handleLinkKey);
     previewHost.addEventListener('submit', preventSubmit);
     previewHost.addEventListener('scroll', scheduleReadingPositionUpdate, { passive: true });
+    previewHost.addEventListener('pointerover', handleHover);
+    previewHost.addEventListener('pointerleave', clearHover);
     previewHost.addEventListener('load', invalidateLayout, true);
     previewHost.addEventListener('toggle', invalidateLayout, true);
     resizeObserver = new ResizeObserver(invalidateLayout);
@@ -72,8 +79,11 @@
     return () => {
       previewHost.removeEventListener('click', handleClick);
       previewHost.removeEventListener('auxclick', handleAuxClick);
+      previewHost.removeEventListener('keydown', handleLinkKey);
       previewHost.removeEventListener('submit', preventSubmit);
       previewHost.removeEventListener('scroll', scheduleReadingPositionUpdate);
+      previewHost.removeEventListener('pointerover', handleHover);
+      previewHost.removeEventListener('pointerleave', clearHover);
       dispatch('position', previewHost.scrollTop);
       renderToken += 1;
       copyFeedback.reset();
@@ -197,9 +207,24 @@
 
   function handleAuxClick(event: MouseEvent) {
     const target = event.target as Element | null;
-    if (event.button === 1 && target?.closest('a[href], area[href]')) {
+    if (event.button === 1 && target?.closest('a, area')) {
       handleClick(event);
     }
+  }
+
+  function handleLinkKey(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || !(event.target instanceof Element)) return;
+    if (!event.target.matches('a[data-source-href], area[data-source-href]')) return;
+    event.preventDefault();
+    if (!event.repeat) followLink(event.target);
+  }
+
+  function followLink(node: Element) {
+    followDocumentLink(node, filePath, {
+      openFile: (target) => dispatch('openLocalFile', target),
+      scroll: scrollToAnchor,
+      error: (cause) => dispatch('linkError', cause)
+    });
   }
 
   function preventSubmit(event: Event) {
@@ -222,6 +247,13 @@
       return;
     }
 
+    const link = target?.closest('a, area');
+    if (link) {
+      event.preventDefault();
+      followLink(link);
+      return;
+    }
+
     const image = target?.closest('img');
     if (image instanceof HTMLImageElement) {
       event.preventDefault();
@@ -232,51 +264,16 @@
       };
       return;
     }
-
-    const link = target?.closest('a, area');
-    if (!(link instanceof HTMLElement || link instanceof SVGElement)) return;
-    const href = link.getAttribute('href')?.trim();
-    if (href === undefined) return;
-    event.preventDefault();
-
-    if (link.dataset.localAnchor !== undefined) {
-      scrollToAnchor(link.dataset.localAnchor);
-      return;
+    if (focusMode === 'click' && event.button === 0 && !target?.closest('button,input,summary,label')) {
+      if (window.getSelection()?.isCollapsed === false) return;
+      const block = readingBlockAt(target);
+      highlight(block && currentParagraph.includes(block) ? null : block);
     }
-
-    // A local file is rendered with href="#". On Windows, link.href resolves
-    // that against http://tauri.localhost, so classify the original attribute.
-    if (link.dataset.localFile) {
-      dispatch('openLocalFile', {
-        path: link.dataset.localFile,
-        anchor: link.dataset.sourceHref?.split('#').slice(1).join('#') || undefined
-      });
-      return;
-    }
-
-    if (isExternalUrl(href)) {
-      void openExternalUrl(href.startsWith('//') ? `https:${href}` : href);
-      return;
-    }
-    if (href.startsWith('#')) {
-      scrollToAnchor(href.slice(1));
-      return;
-    }
-    const localFile = resolveLocalPath(href, filePath);
-    if (!localFile) return;
-    dispatch('openLocalFile', {
-      path: localFile,
-      anchor: href.split('#').slice(1).join('#') || undefined
-    });
   }
 
   export function scrollToAnchor(anchor: string) {
     if (!anchor) return;
-    try {
-      anchor = decodeURIComponent(anchor);
-    } catch {
-      /* Use the literal anchor. */
-    }
+    anchor = decodeAnchor(anchor);
     const target = previewHost?.querySelector(`#${CSS.escape(anchor)}, [name="${CSS.escape(anchor)}"]`);
     target?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
@@ -290,33 +287,38 @@
   }
 
   function resetReadingPosition() {
-    clearReadingFocusClasses();
+    highlight(null);
     lastActiveLine = -1;
     lastReadingProgress = -1;
   }
 
-  function clearReadingFocusClasses() {
-    currentReadingBlock?.classList.remove('current-reading-block');
-    for (const block of contextReadingBlocks) {
-      block.classList.remove('reading-context-block');
-    }
-    currentReadingBlock = null;
-    contextReadingBlocks = [];
+  function highlight(block: HTMLElement | null) {
+    if (!block && !currentParagraph.length) return;
+    const next = block ? paragraphs.get(block) : null;
+    if (next === currentParagraph) return;
+    for (const item of currentParagraph) item.classList.remove('current-reading-block');
+    currentParagraph = next ?? [];
+    for (const item of currentParagraph) item.classList.add('current-reading-block');
   }
 
-  function updateReadingFocusClasses(nextBlock: HTMLElement | null, blocks: HTMLElement[]) {
-    clearReadingFocusClasses();
-    if (!nextBlock) return;
-
-    currentReadingBlock = nextBlock;
-    currentReadingBlock.classList.add('current-reading-block');
-    const activeIndex = blocks.indexOf(nextBlock);
-    contextReadingBlocks = [blocks[activeIndex - 1], blocks[activeIndex + 1]].filter(
-      (block): block is HTMLElement => Boolean(block)
-    );
-    for (const block of contextReadingBlocks) {
-      block.classList.add('reading-context-block');
+  function readingBlockAt(target: EventTarget | null) {
+    getReadingBlocks();
+    let node = target instanceof Element ? target : null;
+    while (node && node !== previewHost) {
+      if (node instanceof HTMLElement && blockLines.has(node)) return node;
+      node = node.parentElement;
     }
+    return null;
+  }
+
+  function handleHover(event: PointerEvent) {
+    if (focusMode === 'hover' && event.pointerType !== 'touch' && !event.buttons) {
+      highlight(readingBlockAt(event.target));
+    }
+  }
+
+  function clearHover() {
+    if (focusMode === 'hover') highlight(null);
   }
 
   function updateReadingPosition() {
@@ -329,11 +331,7 @@
 
     const blocks = getReadingBlocks();
     const nextBlock = findCurrentReadingBlock(blocks);
-    if (!readingFocusEnabled) {
-      clearReadingFocusClasses();
-    } else if (nextBlock !== currentReadingBlock) {
-      updateReadingFocusClasses(nextBlock, blocks);
-    }
+    if (focusMode === 'scroll') highlight(nextBlock);
 
     const activeLine = findActiveHeadingLine(nextBlock);
     if (activeLine !== lastActiveLine) {
@@ -354,7 +352,8 @@
     if (maxScroll > 0 && previewHost.scrollTop >= maxScroll - 2) {
       return blocks[blocks.length - 1] ?? null;
     }
-    const focusY = previewHost.scrollTop + previewHost.clientHeight * 0.25;
+    const fraction = focusMode === 'scroll' ? scrollPosition / 100 : 0.25;
+    const focusY = previewHost.scrollTop + previewHost.clientHeight * fraction;
     let left = 0,
       right = blockTops.length;
     while (left < right) {
@@ -368,18 +367,31 @@
   function getReadingBlocks() {
     if (!previewHost) return [];
     if (!layoutDirty) return readingBlocks;
-    const hostTop = previewHost.getBoundingClientRect().top;
-    readingBlocks = Array.from(
-      previewHost.querySelectorAll<HTMLElement>(
-        ':scope > h1, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6, :scope > p, :scope > ul, :scope > ol, :scope > blockquote, :scope > dl, :scope > details, :scope > figure, :scope > pre, :scope > table, :scope > nav, :scope > section, :scope > .markdown-mermaid, :scope > .markdown-properties, :scope > .markdown-frontmatter'
-      )
-    ).filter((block) => block.offsetParent !== null && block.getBoundingClientRect().height > 0);
-    blockTops = readingBlocks.map(
-      (block) => block.getBoundingClientRect().top - hostTop + previewHost.scrollTop
+    const origin = previewHost.getBoundingClientRect().top - previewHost.scrollTop;
+    // Keep one ordered index for scrolling, pointer targets and the outline.
+    const blocks = previewHost.querySelectorAll<HTMLElement>(
+      ':scope > :is(h1,h2,h3,h4,h5,h6,p,blockquote,dl,details,figure,pre,nav,section,table,' +
+      '.markdown-mermaid,.markdown-properties,.markdown-frontmatter), ' +
+      ':scope > :is(ul,ol) > li'
     );
+    readingBlocks = [];
+    blockTops = [];
     blockLines = new WeakMap();
+    paragraphs = new WeakMap();
+    let previousId: string | undefined;
+    let group: HTMLElement[] = [];
     let headingLine = 0;
-    for (const block of readingBlocks) {
+    for (const block of blocks) {
+      if (block.offsetParent === null) continue;
+      const rect = block.getBoundingClientRect();
+      if (rect.height <= 0) continue;
+      readingBlocks.push(block);
+      blockTops.push(rect.top - origin);
+      const id = block.dataset.sourceParagraph ?? block.parentElement?.dataset.sourceParagraph;
+      if (!id || id !== previousId) group = [];
+      previousId = id;
+      group.push(block);
+      paragraphs.set(block, group);
       headingLine = Number(block.dataset.outlineLine) || headingLine;
       blockLines.set(block, headingLine);
     }
@@ -400,7 +412,7 @@
           ? Array.from(previewHost?.querySelectorAll<HTMLElement>('img[data-source-src]') ?? []).filter(
               (node) => node.dataset.sourceSrc === result.href
             )
-          : Array.from(previewHost?.querySelectorAll<HTMLElement>('a') ?? []).filter(
+          : Array.from(previewHost?.querySelectorAll<HTMLElement>('a, area') ?? []).filter(
               (node) => node.dataset.sourceHref === result.href || node.getAttribute('href') === result.href
             );
       nodes.forEach((node) => {
@@ -469,10 +481,6 @@
     imageOverlay = { ...imageOverlay, scale: Math.max(0.35, Math.min(3, imageOverlay.scale + delta)) };
   }
 
-  function isExternalUrl(url: string) {
-    return /^(?:https?:|mailto:|tel:|\/\/)/i.test(url);
-  }
-
   async function tickAfterHtml() {
     await Promise.resolve();
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -496,7 +504,13 @@
   }
 </script>
 
-<article bind:this={previewHost} class="markdown-preview" class:reading-focus-enabled={readingFocusEnabled}>
+<article
+  bind:this={previewHost}
+  class="markdown-preview"
+  data-reading-focus={focusMode}
+  style:--focus-color={focusColors[readingFocus.color]}
+  style:--focus-intensity={(readingFocus.markerOnly ? 0 : readingFocus.intensity) + '%'}
+>
   {@html html}
 </article>
 

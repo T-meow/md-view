@@ -4,7 +4,7 @@
 
 A lightweight Markdown reader and editor that keeps your files on your device. Open a README or a folder of documents, and switch between reading, source editing, visual editing and split preview.
 
-[Download v1.2.1](https://github.com/T-meow/md-view/releases/tag/v1.2.1) · [Website](https://t-meow.github.io/md-view/en/) · [Online demo](https://t-meow.github.io/md-view/play/) · [Changelog](CHANGELOG.md)
+[Download the latest release](https://github.com/T-meow/md-view/releases/latest) · [Website](https://t-meow.github.io/md-view/en/) · [Online demo](https://t-meow.github.io/md-view/play/) · [Changelog](CHANGELOG.md)
 
 ## Download and get started
 
@@ -12,18 +12,18 @@ Choose your system and edition from [GitHub Releases](https://github.com/T-meow/
 
 | System | Download | How to run |
 | --- | --- | --- |
-| Windows x64 | `md-view-lite_1.2.1_windows-x64-portable.exe` or `md-view-plus_1.2.1_windows-x64-portable.exe` | Run the downloaded executable; the system needs the WebView2 runtime |
-| macOS Apple Silicon | A `.dmg` starting with `md-view-lite_1.2.1_` or `md-view-plus_1.2.1_` | Open the disk image and drag the app into Applications |
+| Windows x64 | `md-view-lite_*_windows-x64-portable.exe` or `md-view-plus_*_windows-x64-portable.exe` | Run the downloaded executable; the system needs the WebView2 runtime |
+| macOS Apple Silicon | A `.dmg` starting with `md-view-lite_` or `md-view-plus_` | Open the disk image and drag the app into Applications |
 
 These are the platforms with published binaries. Linux and Intel Mac binaries are not included. The macOS app is unsigned and not notarized, so the system may block the first launch.
 
 Create a document, open one or more files, open a folder, or drag files into the app. Local Markdown links open the target document in an app tab; other local files and folders open with their system default application, and website links open in your system browser. Press `Ctrl+S` to save. Closing an unsaved document prompts you to handle the changes.
 
-## What's new in 1.2.1
+## What's new in 1.3.0
 
-- **Local file links**: Markdown opens in app tabs. Other local files and folders, including `.godot` projects and `.cmd` launchers, open with their system default application.
-- **Launcher working directory**: local files open from their containing directory, supporting Unicode, spaces and relative paths. Opening failures are reported in the app.
-- **Middle-click handling**: middle-clicks use the same link handling as regular clicks, avoiding unintended browser navigation. Protocol-relative web links use HTTPS.
+- **Windows startup**: if the default WebView2 profile is not writable, try the user's temporary directory and then `.md-view` beside the executable. Fallback profiles keep separate preferences and recent files. Document and draft locations do not change.
+- **Links**: local files and headings no longer use placeholder WebView URLs. Ctrl/Cmd-click or middle-click to open links in the visual editor.
+- **MIT license**: read the full notice offline from the desktop status bar, About or web navigation.
 
 See the [changelog](CHANGELOG.md) and [manual acceptance examples](docs/ui-update-checklist.md) for details.
 

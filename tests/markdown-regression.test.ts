@@ -62,6 +62,17 @@ describe.each(['Lite', 'Plus'])('%s heading positions and document safety', (edi
       : renderPlusMarkdown(source, context, { ...defaultPlusPreferences, mermaidEnabled: false });
   };
 
+  it('groups adjacent blocks by blank lines, including whitespace-only separators', async () => {
+    const result = await render('## Intro\nFirst line\ncontinued\n \t\n- a\n- b\n\n- c');
+    const host = document.createElement('div');
+    host.innerHTML = result.html;
+    const group = (node: Element) => node.getAttribute('data-source-paragraph');
+    const items = [...host.querySelectorAll('li')].map(group);
+    expect(group(host.querySelector('h2')!)).toBe('1');
+    expect(group(host.querySelector('p')!)).toBe('1');
+    expect(items).toEqual(['5', '5', '8']);
+  });
+
   it('keeps Setext, multiline and ATX headings attached to the correct source lines', async () => {
     const source = 'Title\n=====\n\n## Section\n\nMulti\nline\n----\n\n<h2>HTML only</h2>\n\n## Last';
     const headings = extractHeadingsFromMarkdown(source);
@@ -162,7 +173,7 @@ describe('Mermaid rendering regression', () => {
     expect(Array.from(html.querySelectorAll('path')).map((path) => path.getAttribute('d'))).toEqual(paths);
     expect(html.querySelector('script, foreignObject, [onload], [onmouseover]')).toBeNull();
     expect(Array.from(html.querySelectorAll('a')).map((link) => link.getAttribute('href'))).toEqual([
-      '#',
+      null,
       'https://example.com/notes2.pdf',
       null,
       null

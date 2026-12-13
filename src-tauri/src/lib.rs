@@ -17,6 +17,8 @@ mod io_metrics;
 mod links;
 mod navigation;
 #[cfg(windows)]
+mod startup;
+#[cfg(windows)]
 mod recycle;
 mod workspace;
 
@@ -323,8 +325,8 @@ fn link_result(
 
 #[tauri::command]
 fn open_external_url(url: String) -> AppResult<()> {
-    if !is_allowed_external_url(&url) {
-        return Err("Only http, https, mailto, and tel links can be opened externally.".into());
+    if !navigation::is_allowed_external_url(&url) {
+        return Err("Invalid or internal link. Only external HTTP(S), mailto and tel links can be opened.".into());
     }
 
     #[cfg(target_os = "windows")]
@@ -357,24 +359,14 @@ fn open_external_url(url: String) -> AppResult<()> {
 
 fn is_external_href(href: &str) -> bool {
     let lower = href.to_lowercase();
-    lower.starts_with("http:")
+    lower.starts_with("//")
+        || lower.starts_with("http:")
         || lower.starts_with("https:")
         || lower.starts_with("mailto:")
         || lower.starts_with("tel:")
         || lower.starts_with("data:")
         || lower.starts_with("blob:")
         || lower.starts_with("asset:")
-}
-
-fn is_allowed_external_url(url: &str) -> bool {
-    if url.chars().any(|char| char.is_control()) {
-        return false;
-    }
-    let lower = url.trim().to_lowercase();
-    lower.starts_with("http://")
-        || lower.starts_with("https://")
-        || lower.starts_with("mailto:")
-        || lower.starts_with("tel:")
 }
 
 fn split_href_path_anchor(href: &str) -> (&str, Option<&str>) {
@@ -486,7 +478,7 @@ fn list_drafts(app: AppHandle, workspace: String) -> AppResult<Vec<DraftSummary>
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(workspace::WorkspaceState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(navigation::plugin())
@@ -514,8 +506,12 @@ pub fn run() {
             links::open_local_path,
             links::validate_local_links,
             links::export_html
-        ])
-        .run(tauri::generate_context!())
+        ]);
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    let (builder, context) = startup::configure(builder, context);
+    builder
+        .run(context)
         .expect("error while running tauri application");
 }
 

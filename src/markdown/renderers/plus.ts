@@ -13,6 +13,8 @@ import { defaultPlusPreferences, normalizePlusPreferences, type PlusPreferences 
 import type { MarkdownRenderContext, MarkdownRenderResult } from './shared';
 import { postProcessMarkdownHtml } from './shared';
 import { markHeadingPositions } from '../../outline';
+import { paragraphIds } from '../../readingFocus';
+import type { Root } from 'hast';
 
 type MermaidModule = typeof import('mermaid');
 type FrontmatterBlock = {
@@ -78,7 +80,8 @@ function createProcessor(preferences: PlusPreferences, frontmatter: FrontmatterB
   processor
     .use(markHeadingPositions)
     .use(renderFrontmatter(preferences, frontmatter))
-    .use(remarkRehype, { allowDangerousHtml: true });
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(markReadingParagraphs);
 
   if (preferences.mathEnabled) {
     processor.use(rehypeKatex, { strict: false });
@@ -87,6 +90,22 @@ function createProcessor(preferences: PlusPreferences, frontmatter: FrontmatterB
   return processor
     .use(rehypeHighlight, { detect: true, ignoreMissing: true })
     .use(rehypeStringify, { allowDangerousHtml: true });
+}
+
+function markReadingParagraphs() {
+  return (tree: Root, file: { value: unknown }) => {
+    const ids = paragraphIds(String(file.value).split('\n'));
+    for (const block of tree.children) {
+      if (block.type !== 'element' || !block.position) continue;
+      block.properties.dataSourceParagraph = ids[block.position.start.line - 1];
+      if (block.tagName !== 'ul' && block.tagName !== 'ol') continue;
+      for (const item of block.children) {
+        if (item.type === 'element' && item.position) {
+          item.properties.dataSourceParagraph = ids[item.position.start.line - 1];
+        }
+      }
+    }
+  };
 }
 
 function renderFrontmatter(preferences: PlusPreferences, frontmatter: FrontmatterBlock | null) {

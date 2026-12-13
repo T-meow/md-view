@@ -3,6 +3,8 @@ import { mount, tick, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import type { createDesktop } from '../src/state/desktop';
 import { text } from '../src/i18n';
+import licenseText from '../LICENSE?raw';
+import { loadReadingFocus } from '../src/readingFocus';
 
 const mocks = vi.hoisted(() => ({
   desktop: null as ReturnType<typeof createDesktop> | null,
@@ -210,10 +212,41 @@ it('starts drag and keyboard resizing from the visible widths with consistent di
   expect(paneWidth('right')).toBeCloseTo(rightBefore - 16);
 });
 
+it('carries the old highlight choice into the toolbar and shares new preferences with settings', async () => {
+  localStorage.setItem('md-view-reading-focus-enabled', 'false');
+  await setup();
+  const trigger = document.querySelector<HTMLButtonElement>('.focus-trigger')!;
+  trigger.click();
+  await tick();
+  const panel = document.querySelector('.focus-controls.popup')!;
+  expect(panel.querySelector('[aria-pressed="true"]')?.textContent?.trim()).toBe('关闭');
+  panel.querySelectorAll<HTMLButtonElement>('.focus-modes button')[2].click();
+  await tick();
+  panel.querySelector<HTMLButtonElement>('[aria-label="琥珀黄"]')!.click();
+  await tick();
+  expect(loadReadingFocus()).toMatchObject({ mode: 'click', color: 'amber' });
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  await tick();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+  document.querySelector<HTMLButtonElement>('[aria-label="设置"]')!.click();
+  await tick();
+  const settings = document.querySelector('.shell-settings .focus-controls')!;
+  expect(settings.querySelector('.focus-modes [aria-pressed="true"]')?.textContent?.trim()).toBe('点击固定');
+  settings.querySelector<HTMLButtonElement>('.reset')!.click();
+  expect(loadReadingFocus()).toMatchObject({ mode: 'scroll', color: 'theme' });
+});
+
 it.each(['md-view Lite', 'md-view Plus'])(
   'shows bilingual About information and opens links using the desktop API in %s',
   async (edition) => {
     await setup(edition);
+    const mit = document.querySelector<HTMLButtonElement>('.desktop-status .license-link')!;
+    expect(mit.textContent).toBe('MIT');
+    const dialog = document.querySelector<HTMLDialogElement>('.desktop-status dialog')!;
+    dialog.showModal = vi.fn();
+    mit.click();
+    expect(dialog.showModal).toHaveBeenCalledOnce();
+    expect(dialog.querySelector('pre')?.textContent).toBe(licenseText.trim());
     document.querySelector<HTMLButtonElement>('[aria-label="设置"]')!.click();
     await tick();
     const about = document.querySelector('.about-settings')!;
@@ -225,6 +258,10 @@ it.each(['md-view Lite', 'md-view Plus'])(
     expect(website.textContent).toBe('项目官网');
     website.click();
     expect(mocks.external).toHaveBeenCalledWith('https://t-meow.github.io/md-view/');
+    const middle = new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true });
+    about.querySelectorAll('a')[1].dispatchEvent(middle);
+    expect(middle.defaultPrevented).toBe(true);
+    expect(mocks.external).toHaveBeenLastCalledWith('https://github.com/T-meow/md-view');
     const select = [...document.querySelectorAll<HTMLSelectElement>('.shell-settings select')].find((node) =>
       node.querySelector('option[value="en"]')
     )!;
@@ -232,6 +269,7 @@ it.each(['md-view Lite', 'md-view Plus'])(
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await tick();
     expect(about.querySelector('legend')?.textContent).toBe('About');
+    expect(about.querySelector('.license-link')?.getAttribute('aria-label')).toBe('MIT License');
     expect(website.textContent).toBe('Project website');
     expect(about.textContent).toContain('Version');
   }

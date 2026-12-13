@@ -3,6 +3,8 @@
   import DOMPurify from 'dompurify';
   import { marked } from 'marked';
   import { toImageAssetSrc } from '../fileAssets';
+  import { decodeAnchor, followDocumentLink, prepareDocumentLinks, type LocalLink } from '../markdown/links';
+  import { headingAliases } from '../markdown/renderers/shared';
   import { text, type VisualText } from '../i18n';
   import type { Heading } from '../types';
 
@@ -12,7 +14,12 @@
   export let filePath = '';
   export let initialScroll = 0;
 
-  const dispatch = createEventDispatcher<{ change: string; position: number }>();
+  const dispatch = createEventDispatcher<{
+    change: string;
+    position: number;
+    openLocalFile: LocalLink;
+    linkError: unknown;
+  }>();
   let host: HTMLElement;
   let lastRendered = '';
   let lastRenderedPath = '';
@@ -29,10 +36,16 @@
 
   onMount(() => {
     document.execCommand('defaultParagraphSeparator', false, 'p');
+    host.addEventListener('click', handleLink);
+    host.addEventListener('auxclick', handleLink);
     renderEditor(value);
     void tick().then(() => {
       if (host) host.scrollTop = initialScroll;
     });
+    return () => {
+      host.removeEventListener('click', handleLink);
+      host.removeEventListener('auxclick', handleLink);
+    };
   });
   onDestroy(() => {
     if (host) dispatch('position', host.scrollTop);
@@ -44,6 +57,25 @@
 
   $: if (host) {
     void tick().then(annotateHeadings);
+  }
+
+  function handleLink(event: MouseEvent) {
+    const node = event.target instanceof Element ? event.target.closest('a, area') : null;
+    if (!node || event.button > 1) return;
+    event.preventDefault();
+    // A plain click should only place the caret in editable text.
+    if (!event.ctrlKey && !event.metaKey && event.button !== 1) return;
+    followDocumentLink(node, filePath, {
+      openFile: (target) => dispatch('openLocalFile', target),
+      scroll: (anchor) => {
+        const id = decodeAnchor(anchor);
+        const counts = new Map<string, number>();
+        const heading = outline.find((item) => item.anchor === id) ??
+          outline.find((item, index) => headingAliases(item, index, counts).includes(id));
+        if (heading) scrollToLine(heading.line);
+      },
+      error: (cause) => dispatch('linkError', cause)
+    });
   }
 
   function renderEditor(source: string) {
@@ -99,7 +131,9 @@
 
     try {
       const html = marked.parser([token], { async: false }) as string;
-      return DOMPurify.sanitize(resolveImageSources(html), {
+      return DOMPurify.sanitize(prepareEditorHtml(html), {
+        FORBID_TAGS: ['form'],
+        FORBID_ATTR: ['action', 'formaction', 'form', 'formtarget'],
         ADD_ATTR: ['class', 'target', 'rel', 'src', 'alt', 'href', 'data-original-src'],
         ADD_URI_SAFE_ATTR: ['src'],
         ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto|tel|data|blob|asset):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i
@@ -109,9 +143,10 @@
     }
   }
 
-  function resolveImageSources(html: string) {
+  function prepareEditorHtml(html: string) {
     const template = document.createElement('template');
     template.innerHTML = html;
+    prepareDocumentLinks(template.content, filePath, { editing: true });
     const images = template.content.querySelectorAll('img');
     images.forEach((node) => {
       const source = node.getAttribute('src');
@@ -272,7 +307,7 @@
     if (node instanceof HTMLInputElement && node.type === 'checkbox') return node.checked ? '[x]' : '[ ]';
     if (tag === 'code') return inlineCode(node.textContent ?? '');
     if (tag === 'a') {
-      const href = node.getAttribute('href') ?? '';
+      const href = node.dataset.sourceHref ?? node.getAttribute('href') ?? '';
       return href ? `[${inner || escapeMarkdownText(href)}](${linkDestination(href, node.title)})` : inner;
     }
     if (tag === 'img') {

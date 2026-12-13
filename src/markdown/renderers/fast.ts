@@ -1,4 +1,5 @@
 import type { Heading } from '../../types';
+import { paragraphIds } from '../../readingFocus';
 import type { MarkdownRenderContext, MarkdownRenderResult } from './shared';
 
 type Fence = {
@@ -12,13 +13,15 @@ type Fence = {
 export function renderFastMarkdown(source: string, context: MarkdownRenderContext): MarkdownRenderResult {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const html: string[] = [];
+  const ids = paragraphIds(lines);
+  let group = 0;
   let paragraph: string[] = [];
   let list: Array<{ ordered: boolean; text: string }> = [];
   let fence: Fence | null = null as Fence | null;
 
   const flushParagraph = () => {
     if (paragraph.length === 0) return;
-    html.push(`<p>${renderInline(paragraph.join(' ').trim())}</p>`);
+    html.push(`<p data-source-paragraph="${group}">${renderInline(paragraph.join(' ').trim())}</p>`);
     paragraph = [];
   };
 
@@ -26,7 +29,7 @@ export function renderFastMarkdown(source: string, context: MarkdownRenderContex
     if (list.length === 0) return;
     const ordered = list[0]?.ordered ?? false;
     const items = list.map((item) => `<li>${renderInline(item.text)}</li>`).join('');
-    html.push(`<${ordered ? 'ol' : 'ul'}>${items}</${ordered ? 'ol' : 'ul'}>`);
+    html.push(`<${ordered ? 'ol' : 'ul'} data-source-paragraph="${group}">${items}</${ordered ? 'ol' : 'ul'}>`);
     list = [];
   };
 
@@ -38,6 +41,7 @@ export function renderFastMarkdown(source: string, context: MarkdownRenderContex
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index] ?? '';
     const lineNumber = index + 1;
+    if (ids[index]) group = ids[index];
 
     if (fence) {
       if (isFenceClose(line, fence)) {
@@ -65,7 +69,7 @@ export function renderFastMarkdown(source: string, context: MarkdownRenderContex
     if (heading) {
       flushBlocks();
       html.push(
-        `<h${heading.level} id="${escapeAttribute(heading.anchor)}" data-outline-line="${heading.line}">${escapeHtml(
+        `<h${heading.level} id="${escapeAttribute(heading.anchor)}" data-outline-line="${heading.line}" data-source-paragraph="${group}">${escapeHtml(
           heading.text
         )}</h${heading.level}>`
       );
@@ -82,7 +86,7 @@ export function renderFastMarkdown(source: string, context: MarkdownRenderContex
     const quote = line.match(/^ {0,3}>\s?(.*)$/);
     if (quote) {
       flushBlocks();
-      html.push(`<blockquote><p>${renderInline(quote[1] ?? '')}</p></blockquote>`);
+      html.push(`<blockquote data-source-paragraph="${group}"><p>${renderInline(quote[1] ?? '')}</p></blockquote>`);
       continue;
     }
 

@@ -46,10 +46,12 @@ export async function createExportHtml(
 
   for (const link of root.querySelectorAll('a, area')) {
     const source = link.getAttribute('data-source-href') ?? link.getAttribute('href') ?? '';
-    if (link.hasAttribute('data-local-file')) {
+    if (link.hasAttribute('data-local-file') || link.hasAttribute('data-local-anchor')) {
+      link.removeAttribute('role');
+      link.removeAttribute('tabindex');
       // Relative document links remain usable when companion documents are
       // distributed alongside the HTML. Never publish machine-specific paths.
-      if (isRelativeDocumentLink(source)) link.setAttribute('href', source);
+      if (source.startsWith('#') || isRelativeDocumentLink(source)) link.setAttribute('href', source);
       else {
         link.removeAttribute('href');
         link.setAttribute('aria-disabled', 'true');

@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify';
-import { resolveLocalPath, toImageAssetSrc } from '../../fileAssets';
+import { toImageAssetSrc } from '../../fileAssets';
+import { prepareDocumentLinks } from '../links';
 import type { Heading, LinkValidationRequest } from '../../types';
 
 const SAFE_EXTRA_TAGS = [
@@ -43,12 +44,12 @@ export type MarkdownRenderResult = {
 };
 
 export function postProcessMarkdownHtml(
-  raw: string,
+  raw: string | HTMLTemplateElement,
   context: MarkdownRenderContext,
   extraAllowedAttrs: string[] = []
 ) {
-  const template = document.createElement('template');
-  template.innerHTML = raw;
+  const template = typeof raw === 'string' ? document.createElement('template') : raw;
+  if (typeof raw === 'string') template.innerHTML = raw;
 
   const images = template.content.querySelectorAll('img');
   images.forEach((node) => {
@@ -63,31 +64,7 @@ export function postProcessMarkdownHtml(
     }
   });
 
-  // SVG links can use xlink:href; normalize before applying the same routing rules.
-  template.content.querySelectorAll('a').forEach((node) => {
-    const href = node.getAttribute('xlink:href');
-    if (href && !node.hasAttribute('href')) node.setAttribute('href', href);
-    node.removeAttribute('xlink:href');
-  });
-  const links = template.content.querySelectorAll('a[href], area[href]');
-  links.forEach((node) => {
-    const href = (node.getAttribute('href') ?? '').trim();
-    context.linkTargets?.push({ href, kind: 'link' });
-    if (isExternalHref(href)) {
-      node.setAttribute('target', '_blank');
-      node.setAttribute('rel', 'noopener noreferrer');
-      return;
-    }
-    if (href.startsWith('#')) {
-      node.setAttribute('data-local-anchor', href.slice(1));
-      return;
-    }
-    const localPath = resolveLocalPath(href, context.markdownPath);
-    if (!localPath) return;
-    node.setAttribute('href', '#');
-    node.setAttribute('data-local-file', localPath);
-    node.setAttribute('data-source-href', href);
-  });
+  prepareDocumentLinks(template.content, context.markdownPath, { targets: context.linkTargets });
 
   const renderedHeadings = template.content.querySelectorAll('h1,h2,h3,h4,h5,h6');
   const usedIds = new Set(context.headings.map((heading) => heading.anchor));
@@ -98,11 +75,7 @@ export function postProcessMarkdownHtml(
     if (!heading) return;
     node.setAttribute('id', stableHeadingId(heading, index));
     node.setAttribute('data-outline-line', String(heading.line));
-    const base = slugHeading(heading.text, index).replace(/^heading-/, '');
-    const count = slugCounts.get(base) || 0;
-    slugCounts.set(base, count + 1);
-    const slug = count ? `${base}-${count}` : base;
-    for (const id of [slug, `heading-${slug}`]) {
+    for (const id of headingAliases(heading, index, slugCounts)) {
       if (usedIds.has(id)) continue;
       usedIds.add(id);
       const alias = document.createElement('span');
@@ -128,12 +101,16 @@ export function postProcessMarkdownHtml(
   });
 }
 
-function stableHeadingId(heading: Heading, index: number) {
-  return heading.anchor || slugHeading(heading.text, index);
+export function headingAliases(heading: Heading, index: number, counts: Map<string, number>) {
+  const base = slugHeading(heading.text, index).replace(/^heading-/, '');
+  const count = counts.get(base) || 0;
+  counts.set(base, count + 1);
+  const slug = count ? `${base}-${count}` : base;
+  return [slug, `heading-${slug}`];
 }
 
-function isExternalHref(href: string) {
-  return /^(?:https?:|mailto:|tel:|\/\/)/i.test(href);
+function stableHeadingId(heading: Heading, index: number) {
+  return heading.anchor || slugHeading(heading.text, index);
 }
 
 function slugHeading(text: string, index: number) {

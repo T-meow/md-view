@@ -86,8 +86,9 @@ describe.each(['Lite', 'Plus'])('%s local document navigation', (edition) => {
     ['docs/说明.txt', 'D:/Projects/示例项目/docs/说明.txt']
   ])('opens %s inside the application', async (href, path) => {
     const link = await setup(`[**跳转文件**](<${href}>)`);
-    // This was incorrectly treated as a website when the local href was "#".
-    expect(link.href).toMatch(/^https?:/);
+    expect(link.hasAttribute('href')).toBe(false);
+    expect(link.getAttribute('role')).toBe('link');
+    expect(link.tabIndex).toBe(0);
     click(link);
     expect(local).toHaveBeenCalledExactlyOnceWith({ path, anchor: undefined });
     expect(mocks.external).not.toHaveBeenCalled();
@@ -124,6 +125,8 @@ describe.each(['Lite', 'Plus'])('%s local document navigation', (edition) => {
   it.each([
     ['http://example.com/note.md', 'http://example.com/note.md'],
     ['https://example.com/note.md', 'https://example.com/note.md'],
+    ['http://localhost:3000/docs', 'http://localhost:3000/docs'],
+    ['tel:123', 'tel:123'],
     ['mailto:hello@example.com', 'mailto:hello@example.com'],
     ['//example.com/note.md', 'https://example.com/note.md']
   ])(
@@ -149,8 +152,48 @@ describe.each(['Lite', 'Plus'])('%s local document navigation', (edition) => {
 
   it('opens protocol-relative web links over HTTPS on middle-click', async () => {
     const link = await setup('[网站](//example.com/note.md)');
+    expect(link.getAttribute('href')).toBe('https://example.com/note.md');
     click(link, 'auxclick');
     expect(mocks.external).toHaveBeenCalledExactlyOnceWith('https://example.com/note.md');
+    expect(local).not.toHaveBeenCalled();
+  });
+
+  it('activates a local link from the keyboard without resolving against the page', async () => {
+    const link = await setup('[local](./guide.md#start)');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(local).toHaveBeenCalledExactlyOnceWith({
+      path: 'D:/Projects/示例项目/./guide.md',
+      anchor: 'start'
+    });
+    expect(mocks.external).not.toHaveBeenCalled();
+  });
+
+  it('does not hand internal or malformed URLs to the WebView or system browser', async () => {
+    const urls = [
+      'http://tauri.localhost/#intro', '//TAURI.localhost./', 'https://asset.localhost/image',
+      'http://ipc.localhost/', 'http://127.0.0.1:1420/', 'https:relative', 'https://', '?query'
+    ];
+    await setup(urls.map((url) => `<a href="${url}" target="_blank">test</a>`).join(' '));
+    const links = document.querySelectorAll('.markdown-preview a');
+    expect(links).toHaveLength(urls.length);
+    for (const link of links) {
+      expect(link.hasAttribute('href')).toBe(false);
+      click(link);
+      click(link, 'auxclick');
+    }
+    expect(mocks.external).not.toHaveBeenCalled();
+    expect(local).not.toHaveBeenCalled();
+  });
+
+  it('uses the actual destination of a linked image, ignoring supplied routing metadata', async () => {
+    const link = await setup(
+      '<a href="https://example.org/page" data-local-file="C:/fake.md" data-source-href="#fake">' +
+        '<img src="https://example.org/picture.png"></a>'
+    );
+    click(link.querySelector('img')!);
+    expect(mocks.external).toHaveBeenCalledExactlyOnceWith('https://example.org/page');
     expect(local).not.toHaveBeenCalled();
   });
 

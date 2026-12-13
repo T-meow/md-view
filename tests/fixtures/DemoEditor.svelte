@@ -1,6 +1,7 @@
 <script lang="ts">
   import { createEventDispatcher } from 'svelte';
   export const value = '';
+  export const readingFocus: unknown = undefined;
   const dispatch = createEventDispatcher<{ change: string }>();
 </script>
 

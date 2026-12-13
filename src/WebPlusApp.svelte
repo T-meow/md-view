@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import MarkdownPreview from './components/MarkdownPreview.svelte';
+  import LicenseButton from './components/LicenseButton.svelte';
+  import ReadingFocusControl from './components/ReadingFocusControl.svelte';
+  import { loadReadingFocus } from './readingFocus';
   import PlusSettingsPanel from './components/PlusSettingsPanel.svelte';
   import { appVersion, editionDisplayName, plusMarkdownStatus } from './edition';
   import { extractHeadingsFromMarkdown } from './outline';
@@ -65,7 +68,7 @@ flowchart LR
   let exporting = false;
   let exportError = '';
   let readingProgress = 0;
-  let readingFocusEnabled = true;
+  let readingFocus = loadReadingFocus();
   let selectedTheme: AppTheme = themes[0];
   let MarkdownEditorComponent: any = null;
   let editorLoadPromise: Promise<void> | null = null;
@@ -84,7 +87,6 @@ flowchart LR
 
   onMount(() => {
     preferences = loadPlusPreferences();
-    readingFocusEnabled = localStorage.getItem('md-view-reading-focus-enabled') !== 'false';
     selectedTheme = findTheme(localStorage.getItem(THEME_STORAGE_KEY));
     applyTheme(selectedTheme);
     void ensureMarkdownEditorLoaded();
@@ -103,11 +105,6 @@ flowchart LR
     if (next !== 'read') {
       void ensureMarkdownEditorLoaded();
     }
-  }
-
-  function updateReadingFocusEnabled(enabled: boolean) {
-    readingFocusEnabled = enabled;
-    localStorage.setItem('md-view-reading-focus-enabled', String(enabled));
   }
 
   function updatePreferences(next: PlusPreferences) {
@@ -212,7 +209,10 @@ flowchart LR
 
 <main class="web-plus-shell">
   <nav class="web-demo-navigation" aria-label="产品导航">
-    <a href={productUrl}>← md-view 产品介绍</a><span>浏览器体验 · 本地文件夹管理与草稿请使用桌面版</span><a
+    <a href={productUrl}>← md-view 产品介绍</a>
+    <span>浏览器体验 · 本地文件夹管理与草稿请使用桌面版</span>
+    <LicenseButton />
+    <a
       href="https://github.com/T-meow/md-view/releases/latest"
       target="_blank"
       rel="noopener noreferrer">下载桌面版 ↗</a
@@ -236,14 +236,7 @@ flowchart LR
       {#if exportError}<span role="alert">{exportError}</span>{/if}
       <button type="button" on:click={() => window.print()}>打印/PDF</button>
       <button type="button" on:click={() => (settingsOpen = true)}>Plus</button>
-      <label class="web-plus-check">
-        <input
-          type="checkbox"
-          checked={readingFocusEnabled}
-          on:change={(event) => updateReadingFocusEnabled(event.currentTarget.checked)}
-        />
-        <span>高亮</span>
-      </label>
+      <ReadingFocusControl bind:value={readingFocus} />
       <select
         value={selectedTheme.name}
         on:change={(event) => updateTheme(event.currentTarget.value)}
@@ -275,6 +268,7 @@ flowchart LR
           <svelte:component
             this={MarkdownEditorComponent}
             bind:this={editorRef}
+            {readingFocus}
             value={content}
             on:change={(event: CustomEvent<string>) => (content = event.detail)}
           />
@@ -294,7 +288,7 @@ flowchart LR
           {preferences}
           filePath={fileName}
           fallbackRenderStatus={plusMarkdownStatus}
-          {readingFocusEnabled}
+          {readingFocus}
           on:renderStatus={(event) => (renderStatus = event.detail)}
           on:renderHtml={(event) => (renderedHtml = event.detail)}
           on:readingProgress={(event) => (readingProgress = event.detail)}

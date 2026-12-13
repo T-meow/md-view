@@ -1,6 +1,11 @@
 <script lang="ts">
   import MarkdownPreview from '../../src/components/MarkdownPreview.svelte';
   import type { Language } from '../../src/i18n';
+  import { defaultReadingFocus, type ReadingFocus } from '../../src/readingFocus';
+  let readingFocus = defaultReadingFocus;
+  export function changeFocus(patch: Partial<ReadingFocus>) {
+    readingFocus = { ...readingFocus, ...patch };
+  }
   export let content = '';
   export let language: Language = 'zh';
   export let preferences: unknown = undefined;
@@ -22,6 +27,7 @@
   bind:this={preview}
   {content}
   {language}
+  {readingFocus}
   {preferences}
   {filePath}
   on:openLocalFile={(event) => onOpenLocalFile(event.detail)}

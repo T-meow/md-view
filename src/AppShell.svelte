@@ -25,6 +25,9 @@
   import QuickOpen from './components/QuickOpen.svelte';
   import TextPrompt from './components/TextPrompt.svelte';
   import MarkdownPreview from './components/MarkdownPreview.svelte';
+  import LicenseButton from './components/LicenseButton.svelte';
+  import ReadingFocusControl from './components/ReadingFocusControl.svelte';
+  import { loadReadingFocus } from './readingFocus';
   import OutlinePanel from './components/OutlinePanel.svelte';
   import { createDesktop } from './state/desktop';
   import { dirty, filename, parentPath } from './state/documents';
@@ -32,7 +35,6 @@
   import { applyTheme, BACKGROUND_IMAGE_STORAGE_KEY, findTheme, THEME_STORAGE_KEY, themes } from './themes';
   import { loadLanguage, saveLanguage, text, type Language } from './i18n';
   import { appVersion } from './edition';
-  import licenseText from '../LICENSE?raw';
   import * as api from './api';
   import type { DirectoryEntry, Heading, ViewMode } from './types';
   import type { SearchItem } from './state/search';
@@ -40,6 +42,7 @@
   import { calculatePaneLayout, resizePane, type PaneSide } from './state/layout';
   import type { EditorState } from '@codemirror/state';
   import type { HtmlExportOptions } from './markdown/exportHtml';
+  import type { LocalLink } from './markdown/links';
   import './desktop.css';
 
   export let editionDisplayName = 'md-view';
@@ -59,7 +62,7 @@
   let selectedTheme = findTheme(localStorage.getItem(THEME_STORAGE_KEY));
   let backgroundPath = localStorage.getItem(BACKGROUND_IMAGE_STORAGE_KEY) || '';
   let backgroundUrl = '';
-  let readingFocusEnabled = localStorage.getItem('md-view-reading-focus-enabled') !== 'false';
+  let readingFocus = loadReadingFocus();
   let settingsOpen = false;
   let advancedOpen = false;
   let quickOpen = false;
@@ -265,7 +268,13 @@
       applyPendingJump();
     }
   }
-  async function openLocalLink(target: { path: string; anchor?: string }) {
+  function openAboutLink(event: MouseEvent) {
+    if (event.button > 1) return;
+    event.preventDefault();
+    const url = (event.currentTarget as HTMLAnchorElement).getAttribute('href');
+    if (url) void api.openExternalUrl(url).catch(desktop.error);
+  }
+  async function openLocalLink(target: LocalLink) {
     try {
       if (/\.(?:md|markdown)$/i.test(target.path)) {
         await selectSearch({ ...target, label: '', detail: '' });
@@ -331,6 +340,7 @@
       void desktop.mutate(entry, action);
   }
   function keydown(event: KeyboardEvent) {
+    if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
     if (event.key === 'Escape') {
       contextMenu = null;
       quickOpen = false;
@@ -508,6 +518,7 @@
       >
     </div>
     <div class="desktop-utilities">
+      <ReadingFocusControl bind:value={readingFocus} {language} />
       <button
         class:active={!$preferences.leftClosed && Boolean($workspace.root)}
         title="文件栏 / 打开文件夹"
@@ -622,6 +633,7 @@
               {#if Editor}<svelte:component
                   this={Editor}
                   bind:this={editorRef}
+                  {readingFocus}
                   value={active.content}
                   savedState={active.editorState}
                   initialScroll={active.editorScroll}
@@ -642,10 +654,11 @@
                 filePath={active.path}
                 preferences={previewPreferences}
                 fallbackRenderStatus={markdownStatus}
-                {readingFocusEnabled}
+                {readingFocus}
                 initialScroll={active.previewScroll}
                 on:position={(event) => documents.patch(docId, { previewScroll: event.detail })}
                 on:openLocalFile={(event) => void openLocalLink(event.detail)}
+                on:linkError={(event) => void desktop.error(event.detail)}
                 on:renderHtml={(event) => acceptHtml(event.detail)}
                 on:readingProgress={(event) => (readingProgress = event.detail)}
                 on:activeLine={(event) => (activeLine = event.detail)}
@@ -664,6 +677,8 @@
                   filePath={active.path}
                   strings={t.visual}
                   initialScroll={active.visualScroll}
+                  on:openLocalFile={(event: CustomEvent<LocalLink>) => void openLocalLink(event.detail)}
+                  on:linkError={(event: CustomEvent<unknown>) => void desktop.error(event.detail)}
                   on:position={(event: CustomEvent<number>) =>
                     documents.patch(docId, { visualScroll: event.detail })}
                   on:change={(event: CustomEvent<string>) => desktop.edit(docId, event.detail, true)}
@@ -728,9 +743,9 @@
       {#if active}<span>{dirty(active) ? '未保存' : '已保存'}</span><span
           >{active.encoding}{active.bom ? ' BOM' : ''} · {active.newline.toUpperCase()}</span
         >{#if active.mode === 'read' || active.mode === 'split'}<span>{readingProgress}%</span
-          >{/if}{#if linkStatus.broken}<span>{linkStatus.broken} 个失效链接</span>{/if}{/if}<span
-        >{appVersion}</span
-      >
+          >{/if}{#if linkStatus.broken}<span>{linkStatus.broken} 个失效链接</span>{/if}{/if}
+      <span>{appVersion}</span>
+      <LicenseButton {language} />
     </div>
   </footer>
   {#if immersive}<button class="immersive-exit" on:click={toggleImmersive}>退出沉浸 · F11</button>{/if}
@@ -800,14 +815,8 @@
             on:change={(event) => setLanguage(event.currentTarget.value as Language)}
             ><option value="zh">简体中文</option><option value="en">English</option></select
           ></label
-        ><label class="check-setting"
-          ><input
-            type="checkbox"
-            bind:checked={readingFocusEnabled}
-            on:change={() =>
-              localStorage.setItem('md-view-reading-focus-enabled', String(readingFocusEnabled))}
-          />高亮当前阅读段落</label
         >
+        <ReadingFocusControl inline bind:value={readingFocus} {language} />
         <div class="settings-buttons">
           <button on:click={chooseBackground}>选择阅读背景</button>{#if backgroundPath}<button
               on:click={clearBackground}>清除背景</button
@@ -862,23 +871,23 @@
           <dt>{t.about.author}</dt>
           <dd>T-meow</dd>
           <dt>{t.about.license}</dt>
-          <dd><details><summary>MIT</summary><pre style="white-space:pre-wrap;max-height:240px;overflow:auto">{licenseText}</pre></details></dd>
+          <dd><LicenseButton {language} /></dd>
         </dl>
         <div class="settings-buttons">
           <a
             href="https://t-meow.github.io/md-view/"
             target="_blank"
             rel="noopener noreferrer"
-            on:click|preventDefault={() =>
-              api.openExternalUrl('https://t-meow.github.io/md-view/').catch(desktop.error)}
+            on:click={openAboutLink}
+            on:auxclick={openAboutLink}
             >{t.about.website}</a
           >
           <a
             href="https://github.com/T-meow/md-view"
             target="_blank"
             rel="noopener noreferrer"
-            on:click|preventDefault={() =>
-              api.openExternalUrl('https://github.com/T-meow/md-view').catch(desktop.error)}
+            on:click={openAboutLink}
+            on:auxclick={openAboutLink}
             >{t.about.repository}</a
           >
         </div>

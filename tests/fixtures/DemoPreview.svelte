@@ -5,7 +5,7 @@
   export const preferences: unknown = undefined;
   export const filePath = '';
   export const fallbackRenderStatus = '';
-  export const readingFocusEnabled = true;
+  export const readingFocus: unknown = undefined;
   const dispatch = createEventDispatcher<{ renderHtml: string }>();
   $: dispatch('renderHtml', `<p>${content}</p>`);
 </script>

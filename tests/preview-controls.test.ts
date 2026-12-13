@@ -172,6 +172,48 @@ it('keeps rendered content when the optional local link check fails', async () =
   expect(document.querySelector('.markdown-preview a')?.textContent).toBe('Local link');
 });
 
+it('groups continuous list items and table rows and preserves a pinned paragraph on scroll', async () => {
+  const content = '- First\n- **Second**\n\n| Header |\n| --- |\n| A |\n| B |';
+  app = mount(PreviewHarness, { target: document.body, props: { content } });
+  await vi.waitFor(() => expect(document.querySelector('.markdown-preview td')).not.toBeNull());
+  const host = document.querySelector<HTMLElement>('.markdown-preview')!;
+  const blocks = [...host.querySelectorAll<HTMLElement>('li, table')];
+  blocks.forEach((block, index) => {
+    Object.defineProperty(block, 'offsetParent', { value: host });
+    vi.spyOn(block, 'getBoundingClientRect').mockReturnValue({ top: index * 30, height: 24 } as DOMRect);
+  });
+  const current = () => host.querySelector('.current-reading-block');
+  Object.defineProperty(host, 'clientHeight', { value: 100 });
+  host.dispatchEvent(new Event('load'));
+  await vi.waitFor(() => expect(current()).toBe(blocks[0]));
+  app.changeFocus({ position: 65 });
+  await vi.waitFor(() => expect(current()).toBe(blocks[2]));
+  app.changeFocus({ mode: 'hover' });
+  await tick();
+  host.querySelector('strong')!.dispatchEvent(new MouseEvent('pointerover', { bubbles: true }));
+  expect([...host.querySelectorAll('.current-reading-block')]).toEqual(blocks.slice(0, 2));
+  host.dispatchEvent(new Event('pointerleave'));
+  expect(current()).toBeNull();
+  app.changeFocus({ mode: 'click' });
+  await tick();
+  const cell = host.querySelectorAll('td')[1];
+  cell.click();
+  expect(current()).toBe(blocks[2]);
+  app.changeFocus({ color: 'rose', intensity: 25 });
+  await tick();
+  host.dispatchEvent(new Event('scroll'));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(current()).toBe(blocks[2]);
+  expect(host.style.getPropertyValue('--focus-intensity')).toBe('25%');
+  expect(mocks.full).toHaveBeenCalledOnce();
+  host.querySelector('td')!.click();
+  expect(current()).toBeNull();
+  cell.click();
+  app.changeFocus({ mode: 'off' });
+  await tick();
+  expect(current()).toBeNull();
+});
+
 it.each(['wrap', 'details'])('refreshes reading focus after %s changes block heights', async (action) => {
   mocks.full.mockResolvedValue({
     html: '<pre><code>long line</code></pre><details><summary>Details</summary>Text</details><h2>Next</h2>',

@@ -3,11 +3,15 @@ import { mount, tick, unmount } from 'svelte';
 import { marked } from 'marked';
 import VisualEditorHarness from './fixtures/VisualEditorHarness.svelte';
 
+const external = vi.hoisted(() => vi.fn(async (_url: string) => {}));
+vi.mock('../src/runtime', () => ({ openExternalUrl: external }));
+
 let app: ReturnType<typeof mount> | undefined;
 const changed = vi.fn();
 const commandDescriptor = Object.getOwnPropertyDescriptor(document, 'execCommand');
 beforeEach(() => {
   changed.mockReset();
+  external.mockClear();
   Object.defineProperty(document, 'execCommand', {
     configurable: true,
     value: vi.fn()
@@ -33,6 +37,32 @@ function edit(host: HTMLElement) {
   host.dispatchEvent(new Event('input', { bubbles: true }));
   return changed.mock.lastCall![0] as string;
 }
+
+it('keeps ordinary clicks editable and opens only the original URL on modified clicks', async () => {
+  const host = await setup('[Site](//example.org/docs) [Local](notes.md#intro)');
+  const [site, local] = host.querySelectorAll('a');
+  expect(site.getAttribute('href')).toBe('https://example.org/docs');
+  expect(local.hasAttribute('href')).toBe(false);
+  const click = (link: Element, init: MouseEventInit = {}) => {
+    const event = new MouseEvent(init.button === 1 ? 'auxclick' : 'click', {
+      bubbles: true, cancelable: true, ...init
+    });
+    link.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+  };
+  click(site);
+  click(local, { button: 1 });
+  expect(external).not.toHaveBeenCalled();
+  click(site, { ctrlKey: true });
+  click(site, { button: 1 });
+  expect(external.mock.calls).toEqual([['https://example.org/docs'], ['https://example.org/docs']]);
+  site.textContent = 'Changed';
+  const parsed = document.createElement('template');
+  parsed.innerHTML = marked.parse(edit(host), { async: false });
+  expect([...parsed.content.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+    '//example.org/docs', 'notes.md#intro'
+  ]);
+});
 
 it('preserves untouched Markdown blocks when another paragraph is edited', async () => {
   const original =
