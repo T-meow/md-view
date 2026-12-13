@@ -42,13 +42,14 @@ function resolveSiblingPath(baseFilePath: string, relativePath: string) {
   if (!baseFilePath) return '';
   const directory = parentDirectory(baseFilePath);
   if (!directory) return '';
+  if (directory === '/') return normalizePath('/' + relativePath);
   return normalizePath(`${directory}/${relativePath}`);
 }
 
 function parentDirectory(path: string) {
   const normalized = normalizePath(path);
   const index = normalized.lastIndexOf('/');
-  return index >= 0 ? normalized.slice(0, index) : '';
+  return index === 0 ? '/' : index > 0 ? normalized.slice(0, index) : '';
 }
 
 function normalizePath(path: string) {

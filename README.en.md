@@ -19,7 +19,11 @@ These are the platforms with published binaries. Linux and Intel Mac binaries ar
 
 Create a document, open one or more files, open a folder, or drag files into the app. Local Markdown links open the target document in an app tab; other local files and folders open with their system default application, and website links open in your system browser. Press `Ctrl+S` to save. Closing an unsaved document prompts you to handle the changes.
 
-## What's new in 1.3.0
+## What's new in 1.3.2
+
+- **Navigation**: a compact toolbar, collapsible and filterable outline, in-document search, synced split panes, reading position memory and reading statistics.
+- **Reading focus**: scroll, hover or click to highlight paragraphs separated by blank lines. Mouse-wheel scrolling works again in reading and split views.
+- **Download verification**: Windows portable builds are unsigned and SmartScreen may show an unknown publisher. Download from the official release and verify against `SHA256SUMS.txt`.
 
 - **Windows startup**: if the default WebView2 profile is not writable, try the user's temporary directory and then `.md-view` beside the executable. Fallback profiles keep separate preferences and recent files. Document and draft locations do not change.
 - **Links**: local files and headings no longer use placeholder WebView URLs. Ctrl/Cmd-click or middle-click to open links in the visual editor.

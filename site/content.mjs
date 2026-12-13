@@ -30,12 +30,12 @@ export const content = {
       [
         '01',
         '阅读，按自己的节奏',
-        '跟随大纲阅读，点击本地链接直达另一份文档。侧栏随窗口宽度调整，代码可以一键复制或换行。'
+        '按空白行高亮段落，用可折叠大纲和文内查找定位内容。再次打开最近的文档时，继续上次的阅读位置。'
       ],
       [
         '02',
         '用熟悉的方式编辑',
-        '新建、拖入或同时打开多份文档，在标签间继续工作。源码、可视化编辑和分屏预览自由切换，文件仍是普通 Markdown。'
+        '在源码和可视化编辑之间切换，或让分屏预览双向同步滚动。中西文字体和源码字体可分别设置。'
       ],
       [
         '03',
@@ -53,7 +53,8 @@ export const content = {
     comparison: [
       ['文件夹、多标签与拖放打开', '支持', '支持'],
       ['自适应侧栏、大纲与本地文档跳转', '支持', '支持'],
-      ['源码 / 可视化编辑 / 分屏', '支持', '支持'],
+      ['源码 / 可视化编辑 / 分屏同步滚动', '支持', '支持'],
+      ['段落高亮、文内查找与阅读位置记忆', '支持', '支持'],
       ['主题、背景与草稿', '支持', '支持'],
       ['基础 Markdown、代码复制与换行', '支持', '支持'],
       ['Frontmatter、脚注与高级语法', '—', '支持'],
@@ -69,7 +70,7 @@ export const content = {
     downloadTitle: '下一份文档，<br>从这里打开。',
     downloadIntro:
       '当前公开发布提供 Windows x64 便携版与 macOS Apple Silicon DMG。完整版本、下载文件和更新记录集中在 GitHub Releases。',
-    releaseNote: 'Lite 与 Plus 均可下载。macOS 应用未签名和公证；Windows 便携版需要系统 WebView2 运行环境。',
+    releaseNote: 'Windows 便携版需要 WebView2，未签名，SmartScreen 可能提示发布者未知。macOS 版未签名和公证。可用发布页的 SHA256SUMS.txt 核对下载文件。',
     faqTitle: '你可能想知道',
     faqs: [
       [
@@ -128,12 +129,12 @@ export const content = {
       [
         '01',
         'Read at your own pace',
-        'Navigate with the outline and follow local links to another document. Sidebars adapt to your window, and code blocks have copy and wrap controls.'
+        'Highlight paragraphs, search within a document and navigate a collapsible outline. Reopen a recent document where you left off.'
       ],
       [
         '02',
         'Edit in a familiar way',
-        'Create, drag in or open several documents and continue working across tabs. Switch between source, visual editing and split preview. Your files stay ordinary Markdown.'
+        'Switch between source and visual editing or scroll both split panes in sync. Choose separate fonts for Chinese, Latin and source text.'
       ],
       [
         '03',
@@ -151,7 +152,8 @@ export const content = {
     comparison: [
       ['Folders, tabs and drag and drop', 'Yes', 'Yes'],
       ['Adaptive sidebars, outlines and local document links', 'Yes', 'Yes'],
-      ['Source / visual editing / split view', 'Yes', 'Yes'],
+      ['Source / visual editing / synced split view', 'Yes', 'Yes'],
+      ['Paragraph focus, in-document search and saved reading positions', 'Yes', 'Yes'],
       ['Themes, backgrounds and drafts', 'Yes', 'Yes'],
       ['Basic Markdown, code copying and wrapping', 'Yes', 'Yes'],
       ['Frontmatter, footnotes and advanced syntax', '—', 'Yes'],
@@ -168,7 +170,7 @@ export const content = {
     downloadIntro:
       'The current public release offers a Windows x64 portable app and a macOS Apple Silicon DMG. Downloads, versions and release notes live on GitHub Releases.',
     releaseNote:
-      'Both Lite and Plus are available. The macOS app is unsigned and not notarized; the Windows portable app needs the system WebView2 runtime.',
+      'Windows builds require WebView2 and are unsigned, so SmartScreen may show an unknown publisher. macOS builds are unsigned and not notarized. Check downloads against SHA256SUMS.txt on the release page.',
     faqTitle: 'A few things to know',
     faqs: [
       [

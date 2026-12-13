@@ -3,6 +3,7 @@ import { mount, unmount } from 'svelte';
 import { renderLiteMarkdown } from '../src/markdown/renderers/lite';
 import { renderPlusMarkdown } from '../src/markdown/renderers/plus';
 import { defaultPlusPreferences } from '../src/plusPreferences';
+import { resolveLocalPath } from '../src/fileAssets';
 
 const mocks = vi.hoisted(() => ({ full: vi.fn(), external: vi.fn() }));
 vi.mock('../src/runtime', () => ({
@@ -22,6 +23,9 @@ import PreviewHarness from './fixtures/PreviewHarness.svelte';
 let app: ReturnType<typeof mount<PreviewHarness>> | undefined;
 const local = vi.fn();
 const filePath = 'D:/Projects/示例项目/README.md';
+it('keeps a relative destination beside a document at the filesystem root', () => {
+  expect(resolveLocalPath('guide.md?mode=read#intro', '/index.md')).toBe('/guide.md');
+});
 beforeEach(() => {
   local.mockReset();
   mocks.external.mockReset().mockResolvedValue(undefined);

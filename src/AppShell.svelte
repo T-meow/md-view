@@ -18,7 +18,13 @@
     Code2,
     Pencil,
     Columns2,
-    Maximize2
+    Maximize2,
+    FileSearch,
+    Link2,
+    Unlink2,
+    Clock3,
+    Check,
+    FileText
   } from 'lucide-svelte';
   import DocumentTabs from './components/DocumentTabs.svelte';
   import FileBrowser from './components/FileBrowser.svelte';
@@ -27,6 +33,10 @@
   import MarkdownPreview from './components/MarkdownPreview.svelte';
   import LicenseButton from './components/LicenseButton.svelte';
   import ReadingFocusControl from './components/ReadingFocusControl.svelte';
+  import AppearanceSettings from './components/AppearanceSettings.svelte';
+  import DocumentFind from './components/DocumentFind.svelte';
+  import { loadTypography, typographyStyle } from './typography';
+  import { documentStats, headingAt, trackReading } from './state/reading';
   import { loadReadingFocus } from './readingFocus';
   import OutlinePanel from './components/OutlinePanel.svelte';
   import { createDesktop } from './state/desktop';
@@ -44,6 +54,7 @@
   import type { HtmlExportOptions } from './markdown/exportHtml';
   import type { LocalLink } from './markdown/links';
   import './desktop.css';
+  import logo from '../src-tauri/icons/128x128.png';
 
   export let editionDisplayName = 'md-view';
   export let defaultPreviewPreferences: any = undefined;
@@ -63,6 +74,17 @@
   let backgroundPath = localStorage.getItem(BACKGROUND_IMAGE_STORAGE_KEY) || '';
   let backgroundUrl = '';
   let readingFocus = loadReadingFocus();
+  let typography = loadTypography();
+  let cursor = { line: 1, column: 1 };
+  let sourceLine = 1;
+  let visualLine = 0;
+  let findOpen = false;
+  let findQuery = '';
+  let contentHost: HTMLElement;
+  let liteSync = localStorage.getItem('md-view-sync-scroll') !== 'false';
+  let lastDocId = '';
+  let stats = documentStats('');
+  let statsTimer: ReturnType<typeof setTimeout>;
   let settingsOpen = false;
   let advancedOpen = false;
   let quickOpen = false;
@@ -93,14 +115,32 @@
 
   $: active = $documents.tabs.find((doc) => doc.id === $documents.activeId);
   $: t = text[language];
+  $: viewModes = {
+    read: { label: t.modes.read, icon: BookOpen },
+    edit: { label: t.modes.edit, icon: Code2 },
+    visual: { label: t.modes.visual, icon: Pencil },
+    split: { label: t.modes.split, icon: Columns2 }
+  };
   $: paneLayout = calculatePaneLayout({
     width: workspaceWidth,
     leftWidth: $preferences.leftWidth,
     rightWidth: $preferences.rightWidth,
-    leftVisible: !$preferences.leftClosed && !immersive && Boolean($workspace.root || !active),
+    leftVisible: !$preferences.leftClosed && !immersive && Boolean($workspace.root),
     rightVisible: !$preferences.rightClosed && !immersive && Boolean(active)
   });
   $: currentKey = active ? `${active.id}:${active.version}` : '';
+  $: if ($documents.activeId !== lastDocId) {
+    lastDocId = $documents.activeId;
+    findOpen = false;
+    cursor = { line: 1, column: 1 };
+    sourceLine = 1;
+    visualLine = activeLine = readingProgress = 0;
+    linkStatus = { broken: 0, total: 0 };
+    outline = [];
+  }
+  $: syncScroll = previewPreferences?.syncScroll ?? liteSync;
+  $: outlineLine = active?.mode === 'edit' ? headingAt(outline, sourceLine)
+    : active?.mode === 'visual' ? headingAt(outline, visualLine) : activeLine;
   $: if (currentKey !== renderedKey) {
     renderedKey = currentKey;
     renderedHtml = '';
@@ -108,6 +148,8 @@
   $: if (currentKey !== outlineKey) {
     outlineKey = currentKey;
     updateOutline();
+    clearTimeout(statsTimer);
+    statsTimer = setTimeout(() => (stats = documentStats(active?.content ?? '')), 140);
   }
   $: if (active?.mode === 'edit' || active?.mode === 'split') void loadEditor();
   $: if (active?.mode === 'visual') void loadVisual();
@@ -161,7 +203,26 @@
     }
   }
   function setMode(mode: ViewMode) {
+    findOpen = false;
     if (active) documents.patch(active.id, { mode });
+  }
+  function toggleSync() {
+    if (previewPreferences) setPreviewPreferences({ ...previewPreferences, syncScroll: !syncScroll });
+    else {
+      liteSync = !liteSync;
+      localStorage.setItem('md-view-sync-scroll', String(liteSync));
+    }
+  }
+  async function findInDocument(replace = false) {
+    if (!active) return;
+    if (replace || active.mode === 'edit' || active.mode === 'split') {
+      if (active.mode !== 'edit' && active.mode !== 'split') setMode('edit');
+      await loadEditor();
+      await tick();
+      editorRef?.openFind?.(replace ? findQuery : '');
+    } else {
+      findOpen = true;
+    }
   }
   function openSettings() {
     excludesText = $preferences.excludes.join('\n');
@@ -252,7 +313,10 @@
     }
   }
   function headingJump(heading: Heading) {
-    if (active?.mode === 'visual') visualRef?.scrollToLine(heading.line);
+    if (active?.mode === 'visual') {
+      visualLine = heading.line;
+      visualRef?.scrollToLine(heading.line);
+    }
     else {
       previewRef?.scrollToLine(heading.line);
       editorRef?.focusLine(heading.line);
@@ -342,6 +406,10 @@
   function keydown(event: KeyboardEvent) {
     if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
     if (event.key === 'Escape') {
+      if (findOpen) {
+        findOpen = false;
+        return;
+      }
       contextMenu = null;
       quickOpen = false;
       settingsOpen = false;
@@ -356,7 +424,10 @@
     }
     if (!(event.ctrlKey || event.metaKey) || $prompt || quickOpen || settingsOpen || advancedOpen) return;
     const key = event.key.toLowerCase();
-    if (key === 'n') {
+    if ((key === 'f' || key === 'h') && active && !event.defaultPrevented) {
+      event.preventDefault();
+      void findInDocument(key === 'h');
+    } else if (key === 'n') {
       event.preventDefault();
       desktop.createDocument();
     } else if (key === 'o') {
@@ -478,6 +549,7 @@
       window.removeEventListener('focus', focus);
       clearTimeout(changesTimer);
       clearTimeout(outlineTimer);
+      clearTimeout(statsTimer);
       desktop.dispose();
     };
   });
@@ -495,16 +567,17 @@
   class="desktop-shell"
   class:immersive
   class:drop-active={dropActive}
-  style={`--nav-width:${paneLayout.leftWidth}px;--outline-width:${paneLayout.rightWidth}px`}
+  style={`--nav-width:${paneLayout.leftWidth}px;--outline-width:${paneLayout.rightWidth}px;${typographyStyle(typography)}`}
 >
   <header class="desktop-toolbar">
-    <div class="desktop-brand"><BookOpen size={21} /><strong>{editionDisplayName}</strong></div>
     <div class="desktop-actions">
+      <div class="desktop-brand"><BookOpen size={20} /><strong>{editionDisplayName}</strong></div>
+      <span class="toolbar-divider"></span>
       <button title="新建 (Ctrl+N)" aria-label="新建" on:click={desktop.createDocument}
         ><FilePlus2 size={17} /></button
       >
       <button title="打开文件 (Ctrl+O)" on:click={desktop.chooseFiles}
-        ><FolderOpen size={17} /><span>{t.actions.open}</span></button
+        ><FolderOpen size={17} /></button
       >
       <button
         title="保存 (Ctrl+S)"
@@ -514,11 +587,31 @@
       >
       <span class="toolbar-divider"></span>
       <button class="quick-trigger" title="快速打开 (Ctrl+P)" on:click={() => (quickOpen = true)}
-        ><Search size={15} /><span>快速打开</span><kbd>Ctrl P</kbd></button
+        ><FileSearch size={16} /><span>快速打开</span></button
       >
     </div>
+    <div class="document-modes" role="group" aria-label={t.labels.viewMode}>
+      {#if active}
+        {#each ['read', 'edit', 'visual', 'split'] as mode}
+          {@const item = viewModes[mode as ViewMode]}
+          <button class:active={active.mode === mode} aria-pressed={active.mode === mode}
+            title={item.label} aria-label={item.label} on:click={() => setMode(mode as ViewMode)}>
+            <svelte:component this={item.icon} size={15} /><span>{item.label}</span>
+          </button>
+        {/each}
+      {/if}
+    </div>
     <div class="desktop-utilities">
+      {#if active?.mode === 'split'}
+        <button class:active={syncScroll} aria-pressed={syncScroll} aria-label="同步滚动" title="同步滚动" on:click={toggleSync}>
+          {#if syncScroll}<Link2 size={17} />{:else}<Unlink2 size={17} />{/if}
+        </button>
+      {/if}
+      {#if active}
+        <button title="文内查找 (Ctrl+F)" aria-label="文内查找" on:click={() => findInDocument()}><Search size={17} /></button>
+      {/if}
       <ReadingFocusControl bind:value={readingFocus} {language} />
+      <span class="toolbar-divider"></span>
       <button
         class:active={!$preferences.leftClosed && Boolean($workspace.root)}
         title="文件栏 / 打开文件夹"
@@ -544,6 +637,7 @@
       <button title="设置" aria-label="设置" on:click={openSettings}><Settings size={17} /></button>
     </div>
   </header>
+  {#if $documents.tabs.length}
   <DocumentTabs
     tabs={$documents.tabs}
     activeId={$documents.activeId}
@@ -551,6 +645,7 @@
     onClose={(id) => void desktop.closeTab(id)}
     onCreate={desktop.createDocument}
   />
+  {/if}
   <div class="desktop-workspace" use:measureWorkspace>
     {#if paneLayout.leftVisible}
       <aside class="desktop-sidebar">
@@ -583,35 +678,10 @@
     {/if}
     <section id="document-panel" class="desktop-document" role="tabpanel">
       {#if active}
-        <div class="document-heading">
-          <div class="document-identity">
-            <strong>{filename(active.path)}</strong><small title={active.path}
-              >{active.path ? parentPath(active.path) : '尚未保存到文件'}</small
-            >
-          </div>
-          <div class="document-modes" aria-label="视图模式">
-            <button
-              class:active={active.mode === 'read'}
-              title={t.modes.read}
-              on:click={() => setMode('read')}><BookOpen size={14} /><span>{t.modes.read}</span></button
-            >
-            <button
-              class:active={active.mode === 'edit'}
-              title={t.modes.edit}
-              on:click={() => setMode('edit')}><Code2 size={14} /><span>{t.modes.edit}</span></button
-            >
-            <button
-              class:active={active.mode === 'visual'}
-              title={t.modes.visual}
-              on:click={() => setMode('visual')}><Pencil size={14} /><span>{t.modes.visual}</span></button
-            >
-            <button
-              class:active={active.mode === 'split'}
-              title={t.modes.split}
-              on:click={() => setMode('split')}><Columns2 size={14} /><span>{t.modes.split}</span></button
-            >
-          </div>
-        </div>
+        {#if findOpen}
+          <DocumentFind host={contentHost} bind:query={findQuery}
+            onClose={() => (findOpen = false)} onReplace={() => void findInDocument(true)} />
+        {/if}
         {#if active.externalChanged}<div class="document-warning" role="status">
             <span
               >{active.missing
@@ -625,6 +695,8 @@
           {@const docId = active.id}
           <div
             class="desktop-content"
+            bind:this={contentHost}
+            use:trackReading={{ path: active.path, sync: active.mode === 'split' && syncScroll }}
             class:has-reader-bg={Boolean(backgroundUrl)}
             class:split={active.mode === 'split'}
             style={paneStyle}
@@ -634,9 +706,15 @@
                   this={Editor}
                   bind:this={editorRef}
                   {readingFocus}
+                  {language}
                   value={active.content}
                   savedState={active.editorState}
                   initialScroll={active.editorScroll}
+                  on:cursor={(event: CustomEvent<typeof cursor>) => {
+                    cursor = event.detail;
+                    sourceLine = cursor.line;
+                  }}
+                  on:sourceLine={(event: CustomEvent<number>) => (sourceLine = event.detail)}
                   on:change={(event: CustomEvent<string>) => desktop.edit(docId, event.detail)}
                   on:state={(event: CustomEvent<{ state: EditorState; scroll: number }>) =>
                     documents.patch(docId, {
@@ -677,6 +755,7 @@
                   filePath={active.path}
                   strings={t.visual}
                   initialScroll={active.visualScroll}
+                  on:sourceLine={(event: CustomEvent<number>) => (visualLine = event.detail)}
                   on:openLocalFile={(event: CustomEvent<LocalLink>) => void openLocalLink(event.detail)}
                   on:linkError={(event: CustomEvent<unknown>) => void desktop.error(event.detail)}
                   on:position={(event: CustomEvent<number>) =>
@@ -688,20 +767,17 @@
         {/key}
       {:else}
         <div class="desktop-welcome">
-          <div class="welcome-symbol"><BookOpen size={38} strokeWidth={1.3} /></div>
-          <p class="eyebrow">YOUR WORDS, YOUR SPACE</p>
-          <h1>打开文字，开始专注。</h1>
-          <p>阅读、整理和编辑本地 Markdown。<br />从一份文档开始，按需要打开文件夹。</p>
+          <div class="welcome-brand"><img src={logo} width="42" height="42" alt="" /><h1>{editionDisplayName}</h1></div>
           <div class="welcome-actions">
             <button class="primary" on:click={desktop.chooseFiles}><FolderOpen size={17} />打开文件</button
             ><button on:click={desktop.createDocument}><FilePlus2 size={17} />新建文档</button>
+            <button on:click={desktop.chooseWorkspace}><FolderOpen size={17} />打开文件夹</button>
           </div>
-          <button class="text-button" on:click={desktop.chooseWorkspace}>打开项目文件夹 →</button>
           {#if $preferences.recent.length}<div class="recent-files">
               <span>最近打开</span>{#each $preferences.recent.slice(0, 5) as path}<button
                   title={path}
                   on:click={() => desktop.openFile(path)}
-                  ><strong>{filename(path)}</strong><small>{parentPath(path)}</small></button
+                  ><FileText size={15} /><strong>{filename(path)}</strong><small>{parentPath(path)}</small></button
                 >{/each}
             </div>{/if}
         </div>
@@ -728,22 +804,31 @@
             ><X size={14} /></button
           >
         </div>
-        <OutlinePanel
+        {#key active?.id}<OutlinePanel
           headings={outline}
           strings={t.panels}
-          {activeLine}
+          activeLine={outlineLine}
           on:jump={(event) => headingJump(event.detail)}
-        />
+        />{/key}
       </aside>
     {/if}
   </div>
   <footer class="status-bar desktop-status">
     <span role="status">{$status}</span>
     <div>
-      {#if active}<span>{dirty(active) ? '未保存' : '已保存'}</span><span
-          >{active.encoding}{active.bom ? ' BOM' : ''} · {active.newline.toUpperCase()}</span
-        >{#if active.mode === 'read' || active.mode === 'split'}<span>{readingProgress}%</span
-          >{/if}{#if linkStatus.broken}<span>{linkStatus.broken} 个失效链接</span>{/if}{/if}
+      {#if active}
+        <span class:unsaved={dirty(active)}>{#if !dirty(active)}<Check size={13} />{/if}{dirty(active) ? '未保存' : '已保存'}</span>
+        {#if active.mode === 'edit' || active.mode === 'split'}
+          <span>行 {cursor.line}，列 {cursor.column}</span>
+        {/if}
+        <span>{stats.count.toLocaleString()} 字</span>
+        <span title="预计阅读时间"><Clock3 size={12} />{stats.minutes} 分钟</span>
+        {#if active.mode === 'read' || active.mode === 'split'}
+          <span class="reading-percent"><progress value={readingProgress} max="100"></progress>{readingProgress}%</span>
+        {/if}
+        {#if linkStatus.broken}<span class="unsaved">{linkStatus.broken} 个失效链接</span>{/if}
+        <span>{active.encoding}{active.bom ? ' BOM' : ''} · {active.newline.toUpperCase()}</span>
+      {/if}
       <span>{appVersion}</span>
       <LicenseButton {language} />
     </div>
@@ -805,11 +890,11 @@
     </header>
     <div class="settings-body">
       <fieldset>
-        <legend>外观与阅读</legend><label
-          >主题<select value={selectedTheme.id} on:change={(event) => setTheme(event.currentTarget.value)}
-            >{#each themes as theme}<option value={theme.id}>{theme.name}</option>{/each}</select
-          ></label
-        ><label
+        <legend>外观与阅读</legend>
+        <AppearanceSettings {themes} {selectedTheme} {setTheme} bind:typography
+          leading={previewPreferences?.lineHeight ?? typography.leading}
+          onLeading={previewPreferences ? (lineHeight) => setPreviewPreferences({ ...previewPreferences, lineHeight }) : undefined} />
+        <label
           >语言<select
             value={language}
             on:change={(event) => setLanguage(event.currentTarget.value as Language)}

@@ -17,6 +17,7 @@
   const dispatch = createEventDispatcher<{
     change: string;
     position: number;
+    sourceLine: number;
     openLocalFile: LocalLink;
     linkError: unknown;
   }>();
@@ -37,6 +38,8 @@
   onMount(() => {
     document.execCommand('defaultParagraphSeparator', false, 'p');
     host.addEventListener('click', handleLink);
+    host.addEventListener('scroll', reportSection, { passive: true });
+    host.addEventListener('click', reportSection);
     host.addEventListener('auxclick', handleLink);
     renderEditor(value);
     void tick().then(() => {
@@ -44,6 +47,8 @@
     });
     return () => {
       host.removeEventListener('click', handleLink);
+      host.removeEventListener('scroll', reportSection);
+      host.removeEventListener('click', reportSection);
       host.removeEventListener('auxclick', handleLink);
     };
   });
@@ -450,6 +455,19 @@
         node.removeAttribute('data-outline-line');
       }
     });
+  }
+
+  function reportSection(event: Event) {
+    const y = event instanceof MouseEvent ? event.clientY :
+      host.getBoundingClientRect().top + host.clientHeight * 0.25;
+    const headings = host.querySelectorAll<HTMLElement>('[data-outline-line]');
+    let low = 0, high = headings.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (headings[mid].getBoundingClientRect().top <= y) low = mid + 1;
+      else high = mid;
+    }
+    dispatch('sourceLine', Number(headings[low - 1]?.dataset.outlineLine) || 0);
   }
 
   export function scrollToLine(line: number) {

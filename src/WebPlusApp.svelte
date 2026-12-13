@@ -4,6 +4,7 @@
   import LicenseButton from './components/LicenseButton.svelte';
   import ReadingFocusControl from './components/ReadingFocusControl.svelte';
   import { loadReadingFocus } from './readingFocus';
+  import { trackReading } from './state/reading';
   import PlusSettingsPanel from './components/PlusSettingsPanel.svelte';
   import { appVersion, editionDisplayName, plusMarkdownStatus } from './edition';
   import { extractHeadingsFromMarkdown } from './outline';
@@ -256,6 +257,7 @@ flowchart LR
   </header>
 
   <section
+    use:trackReading={{ path: '', sync: mode === 'split' && preferences.syncScroll }}
     class:source-view={mode === 'source'}
     class:read-view={mode === 'read'}
     class:split-view={mode === 'split'}

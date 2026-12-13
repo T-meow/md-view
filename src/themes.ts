@@ -504,12 +504,45 @@ export const themes: AppTheme[] = [
       markdownCodeBg: '#f0f2eb'
     }
   },
+  {
+    id: 'snow', name: '纯白', mode: 'light', accent: '#186b64',
+    tokens: {
+      ...teaLight, appBg: '#ffffff', panelBg: '#fafbfc', contentBg: '#ffffff',
+      editorBg: '#ffffff', editorGutterBg: '#f8f9fa', primary: '#186b64',
+      appText: '#202325', markdownText: '#202325', editorText: '#202325',
+      border: '#dfe4e6', borderSoft: '#e8ecef', selectedBg: '#e3f3f1'
+    }
+  },
   { id: 'tea-light', name: '清茶 Light', mode: 'light', accent: '#2d7d7f', tokens: teaLight },
   { id: 'ink-light', name: '墨蓝 Light', mode: 'light', accent: '#3468b7', tokens: inkLight },
   { id: 'paper-light', name: '暖纸 Light', mode: 'light', accent: '#a5652a', tokens: paperLight },
   { id: 'rice-paper-light', name: '稻纸 Light', mode: 'light', accent: '#7b6a35', tokens: ricePaperLight },
   { id: 'mist-pine-light', name: '雾松 Light', mode: 'light', accent: '#47705a', tokens: mistPineLight },
   { id: 'lotus-gray-light', name: '藕灰 Light', mode: 'light', accent: '#7d5d62', tokens: lotusGrayLight },
+  {
+    id: 'graphite', name: '石墨黑', mode: 'dark', accent: '#9abfff',
+    tokens: {
+      ...nightDark, appBg: '#18191b', panelBg: '#1f2023', contentBg: '#18191b',
+      editorBg: '#18191b', editorGutterBg: '#1d1e20', border: '#3a3d41', borderSoft: '#2c2e31',
+      buttonBg: '#242528', buttonHover: '#33363b', primary: '#9abfff', primaryHover: '#c1d7fc',
+      primaryText: '#17212e', selectedBg: '#283448', selectedText: '#c1d7fc',
+      segmentedBg: '#151619', activeBg: '#383b40', markdownPreBg: '#232428', markdownCodeBg: '#303236',
+      markdownH1: '#f3f4f6', markdownH2: '#dae6f9', editorHeading: '#bad4fa', editorLink: '#9abfff'
+    }
+  },
+  {
+    id: 'pine-night', name: '夜读松林', mode: 'dark', accent: '#9fcdad',
+    tokens: {
+      ...nightDark, appBg: '#18211d', panelBg: '#1e2924', contentBg: '#18211d',
+      editorBg: '#18211d', editorGutterBg: '#1c2721', border: '#394940', borderSoft: '#2b3831',
+      buttonBg: '#26322c', buttonHover: '#314439', primary: '#9fcdad', primaryHover: '#c2e4cb',
+      primaryText: '#13261d', selectedBg: '#30483a', selectedText: '#cdf0d6',
+      segmentedBg: '#17201c', activeBg: '#384b40', markdownText: '#d5ddd3', editorText: '#d5ddd3',
+      markdownH1: '#d9efdd', markdownH2: '#b7dabb', markdownH3: '#dccda5',
+      editorHeading: '#b7dabb', editorLink: '#9dcfc9', markdownLink: '#9dcfc9',
+      markdownPreBg: '#222e27', markdownCodeBg: '#2c3a31'
+    }
+  },
   { id: 'night-dark', name: '夜航 Dark', mode: 'dark', accent: '#3aa6b9', tokens: nightDark },
   { id: 'wisteria-dark', name: '紫藤 Dark', mode: 'dark', accent: '#bd93f9', tokens: wisteriaDark },
   { id: 'amber-dark', name: '琥珀 Dark', mode: 'dark', accent: '#d49a38', tokens: amberDark }

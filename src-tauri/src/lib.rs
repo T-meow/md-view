@@ -370,13 +370,18 @@ fn is_external_href(href: &str) -> bool {
 }
 
 fn split_href_path_anchor(href: &str) -> (&str, Option<&str>) {
-    let clean = href.split('?').next().unwrap_or(href);
-    let mut parts = clean.splitn(2, '#');
-    let path = parts.next().unwrap_or(clean);
+    let mut parts = href.splitn(2, '#');
+    let target = parts.next().unwrap_or_default();
+    let path = target.split_once('?').map_or(target, |(path, _)| path);
     (path, parts.next().filter(|anchor| !anchor.is_empty()))
 }
 
 fn resolve_link_path(base_dir: &Path, source: &str) -> PathBuf {
+    if source.get(..7).is_some_and(|prefix| prefix.eq_ignore_ascii_case("file://")) {
+        if let Some(path) = tauri::Url::parse(source).ok().and_then(|url| url.to_file_path().ok()) {
+            return path;
+        }
+    }
     let decoded = percent_decode_path(source);
     let path = PathBuf::from(decoded);
     if path.is_absolute() {
@@ -631,6 +636,17 @@ fn to_error<E: std::fmt::Display>(error: E) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn validation_keeps_file_urls_and_fragments_after_queries() {
+        let target = std::env::current_dir().unwrap().join("test notes 100%.md");
+        let url = tauri::Url::from_file_path(&target).unwrap();
+        let href = format!("{url}?view=read#part?one");
+        let (path, anchor) = split_href_path_anchor(&href);
+        assert_eq!(anchor, Some("part?one"));
+        assert_eq!(resolve_link_path(Path::new("other"), path), target);
+        assert_eq!(split_href_path_anchor("file.md?x=1#intro"), ("file.md", Some("intro")));
+    }
 
     #[test]
     fn headings_preserve_setext_lines_and_skip_fenced_examples() {

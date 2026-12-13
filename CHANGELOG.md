@@ -1,7 +1,12 @@
 # 更新日志 / Changelog
 
-## 1.3.0（未发布 / Unreleased）
+## 1.3.2 · 2026-12-13
 
+- 修复阅读模式和分屏预览无法使用鼠标滚轮的问题，正文和大纲可独立滚动。
+- 修复本地链接校验：正确处理 `file://`、查询参数后的章节锚点，以及文件系统根目录下文档的相对路径。
+
+- 桌面版合并工具栏和视图切换，简化标签与起始页。大纲可筛选、折叠和跟随正文；状态栏显示字数、预计阅读时间和源码光标位置。
+- 支持独立设置中西文字体和源码字体，增加纯白、石墨黑与夜读松林主题。文内查找支持跳转和转到源码替换，分屏支持双向同步滚动，最近 50 份本地文档可恢复各视图的阅读位置。
 - 源码和阅读高亮按空白行分段，连续列表和表格整段标记，空白行不高亮。支持跟随滚动、鼠标悬停、点击固定或关闭，可调位置、颜色、浓度和侧边线。打印和导出不带阅读标记。
 - 修复 Windows 便携版在 WebView2 用户目录不可写时无法显示主窗口的问题。优先使用原目录，再尝试用户临时目录、程序旁的 `.md-view`。所有目录不可用时显示启动错误。
 
@@ -16,6 +21,10 @@
 
 ### English
 
+- Restore mouse-wheel scrolling in reading and split views, independent of the outline.
+- Fix local link checks for `file://` URLs, fragments after query strings and relative links in documents at the filesystem root.
+- Condense desktop navigation, add a collapsible and filterable outline, and show reading statistics and cursor position in the status bar.
+- Customize Chinese, Latin and source fonts and three additional themes. Find text in the document, replace in source, sync split panes and restore per-view positions for up to 50 local documents.
 - Highlight paragraphs separated by blank lines in source and preview. Continuous lists and tables stay together. Scroll, hover or click to pin; adjust the position, color and tint, use a side marker only, or turn it off. Reading marks stay out of prints and exports.
 - Fix Windows startup when WebView2 cannot write its profile. Prefer the existing directory, then the user's temporary directory and finally `.md-view` beside the executable. Report startup errors if all locations fail.
 - Migrate the project to MIT across documentation, app, website, package metadata, and bundling. Continue not accepting PRs; document feedback and security reporting.

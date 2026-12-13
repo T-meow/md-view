@@ -1,6 +1,7 @@
 import { get, writable } from 'svelte/store';
 import type { EditorState } from '@codemirror/state';
 import type { DiskRevision, DocumentFile, ViewMode } from '../types';
+import { savedOffsets } from './reading';
 
 export type DocumentSession = {
   id: string;
@@ -42,6 +43,7 @@ export const parentPath = (path: string) => {
 export const childPath = (parent: string, name: string) => `${parent.replace(/[\\/]$/, '')}/${name}`;
 
 function session(file?: DocumentFile, id: string = crypto.randomUUID()): DocumentSession {
+  const positions = savedOffsets(file?.path);
   return {
     id,
     path: file?.path ?? '',
@@ -56,9 +58,9 @@ function session(file?: DocumentFile, id: string = crypto.randomUUID()): Documen
     revision: file?.revision ?? null,
     mode: !file || file.revision.size > LARGE_DOCUMENT_BYTES ? 'edit' : 'read',
     editorState: null,
-    editorScroll: 0,
-    previewScroll: 0,
-    visualScroll: 0,
+    editorScroll: positions.source,
+    previewScroll: positions.preview,
+    visualScroll: positions.visual,
     externalChanged: false,
     missing: false,
     past: [],

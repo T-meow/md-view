@@ -1,6 +1,6 @@
 [package]
 name = "md-view"
-version = "1.3.0"
+version = "1.3.2"
 description = "Lightweight local Markdown reader and editor"
 authors = ["Ferris"]
 license = "MIT"
